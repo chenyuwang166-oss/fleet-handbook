@@ -6,7 +6,7 @@
 
 **一个 AI 舰队组织，训出了全球第二的开源决策模型。开源的不止是模型，还有这个组织本身。** 它边做事，边改写自己的分工和规矩，像代码一样迭代。这本手册就是它的源码。
 
-这支舰队训出的结构化决策模型，据公开的第三方决策模型评测榜 JevBench 2026 年 11 月 12 日的更新，在 243 个开源权重系统中能力分排第 2¹。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [查 JevBench 开源榜](https://benchmarkheaven.com/jev-models)
+这支舰队训出的结构化决策模型，据公开的第三方决策模型评测榜 JevBench，截至 2026 年 11 月 19 日，在 243 个开源权重系统中能力分排第 2¹。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [查 JevBench 开源榜](https://benchmarkheaven.com/jev-models)
 
 JevBench 是公开的决策模型评测榜：开源权重和 API 模型分开排，成本和延迟都在上限内的系统才进能力分排名。
 
@@ -129,9 +129,9 @@ git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbo
 
 ## 名次的出处和口径
 
-名次出自 JevBench 榜单 2026 年 11 月 12 日那次更新的能力分排名：[开源榜](https://benchmarkheaven.com/jev-models)、[API 榜](https://benchmarkheaven.com/jev-models/api)。名次随榜单更新变化，以榜单页为准。参评用的服务包也公开：[GitHub](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)。
+第 2 名出自 JevBench [开源榜](https://benchmarkheaven.com/jev-models)的能力分排名，截至 2026 年 11 月 19 日。名次随榜单更新变化，以榜单页为准。下面的比较还用到另一块 [API 榜](https://benchmarkheaven.com/jev-models/api)。参评用的服务包也公开：[GitHub](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)。
 
-¹ 指 MetaDecision 的 31B 版本：据 JevBench 2026 年 11 月 12 日的更新，在开源权重榜上成本和延迟都达标的 243 个系统里，能力分排第 2。模型在开源基础模型上训练，底座和训练方式见[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain)。口径和对比：
+¹ 指 MetaDecision 的 31B 版本：据 JevBench，截至 2026 年 11 月 19 日，在开源权重榜上成本和延迟都达标的 243 个系统里，能力分排第 2。模型在开源基础模型上训练，底座和训练方式见[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain)。口径和对比：
 
 - 榜单分开源权重榜和 API 榜，共 315 个参与排名的系统，其中开源榜 261 个；能力分排名只收成本和延迟都在上限以内的，开源榜里有 243 个。
 - 它排在 Perplexity、H2O.ai、StartLux 等团队的开源决策模型前面。
@@ -145,7 +145,7 @@ git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbo
 
 - **metacodes**：开源的 Agent 运行框架。<https://github.com/metask-ai/metacodes>
 - **MetaCode**：编程开发工具。我们实测时，另一家厂商的模型是经它调用的。<https://www.metask-ai.com>
-- **MetaDecision**：结构化决策模型，就是上面那个 11 月 12 日能力分排第 2 的模型。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [服务包（GitHub）](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)
+- **MetaDecision**：结构化决策模型，就是上面那个截至 11 月 19 日能力分排第 2 的模型。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [服务包（GitHub）](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)
 - **AI 舰队手册**：这个 AI 舰队组织把自己的分工和规矩写进了这个仓库。
 
 这支舰队的碳基成员：王晨雨（Rain）｜清华经管商业模式创新研究中心产业学者，元任务实验室联合创始人。

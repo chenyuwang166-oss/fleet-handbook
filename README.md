@@ -10,7 +10,7 @@ By MeTask AI Lab. [Who we are and how to reach us](#who-we-are)
 
 This organization rewrites its own roles and rules as it works, iterating like code. This handbook is its source code: the roles, rules and skills it runs on.
 
-The ranking is by Capability Score in the November 12, 2026 update of JevBench, a public third-party leaderboard for decision models.¹ [Model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [JevBench open-weights board](https://benchmarkheaven.com/jev-models)
+As of November 19, 2026, that #2 is its Capability Score rank on the open-weights board of JevBench, a public third-party leaderboard for decision models.¹ [Model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [JevBench open-weights board](https://benchmarkheaven.com/jev-models)
 
 JevBench is a public leaderboard for decision models. It ranks open-weights and API models separately, and only systems within its cost and latency limits enter the capability ranking.
 
@@ -129,9 +129,9 @@ Each principle comes with matching skills and chapters. In each line, both sides
 
 ## The ranking: source and scope
 
-The ranking comes from the Capability Score rankings on JevBench as updated on November 12, 2026: [open-weights board](https://benchmarkheaven.com/jev-models) and [API board](https://benchmarkheaven.com/jev-models/api). Rankings change as the leaderboard updates; those pages are the reference. The service package used for the evaluation is public too: [GitHub](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain).
+The #2 is its place in the Capability Score ranking on the JevBench [open-weights board](https://benchmarkheaven.com/jev-models) as of November 19, 2026. Rankings change as the leaderboard updates; that page is the reference. The comparisons below also use the separate [API board](https://benchmarkheaven.com/jev-models/api). The service package used for the evaluation is public too: [GitHub](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain).
 
-¹ As of the November 12, 2026 update of JevBench, MetaDecision 31B ranked second by Capability Score among the 243 open-weights systems within the leaderboard's cost and latency caps. The model is trained on top of an open base model; the base and training method are on the [model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain). Scope and comparisons:
+¹ As of November 19, 2026, MetaDecision 31B ranks second on JevBench by Capability Score among the 243 open-weights systems within the leaderboard's cost and latency caps. The model is trained on top of an open base model; the base and training method are on the [model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain). Scope and comparisons:
 
 - The Capability Score ranking covers only systems within the cost and latency caps: 243 of the 261 systems on the open-weights board.
 - It ranks ahead of the decision models from Perplexity, H2O.ai, StartLux and other teams.
@@ -145,7 +145,7 @@ The ranking comes from the Capability Score rankings on JevBench as updated on N
 
 - **metacodes:** An open-source Agent runtime framework. <https://github.com/metask-ai/metacodes>
 - **MetaCode:** A coding and development tool. In our tests, we called the second provider's model through it. <https://www.metask-ai.com>
-- **MetaDecision:** The structured decision model mentioned above, which ranked second in the November 12, 2026 update. [Model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [Service package (GitHub)](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)
+- **MetaDecision:** The structured decision model mentioned above. As of November 19, 2026, its 31B version ranks second by Capability Score among open-weights systems on JevBench. [Model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [Service package (GitHub)](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)
 - **AI Fleet Handbook:** This fleet's own way of organizing its work. This repository is the handbook.
 
 Rain Wong · Co-founder, MeTask AI Lab
