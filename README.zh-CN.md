@@ -8,7 +8,7 @@
 
 这支舰队训出的结构化决策模型，据公开的第三方决策模型评测榜 JevBench，截至 2026 年 11 月 19 日，在 243 个开源权重系统中能力分排第 2¹。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [查 JevBench 开源榜](https://benchmarkheaven.com/jev-models)
 
-JevBench 是公开的决策模型评测榜：开源权重和 API 模型分开排，成本和延迟都在上限内的系统才进能力分排名。
+JevBench 是公开的决策模型评测榜，测的是有明确类型的决定：系统拿到应用当前的状态和一组限定好的判断标准，交回结构化的答案，在支持的情况下还给出概率。开源权重和 API 模型分开排，成本和延迟都在上限内的系统才进能力分排名。
 
 这支舰队各部门的项目经理是 AI；成员背后是六家厂商的模型、五种 harness。
 

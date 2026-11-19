@@ -12,7 +12,7 @@ This organization rewrites its own roles and rules as it works, iterating like c
 
 As of November 19, 2026, that #2 is its Capability Score rank on the open-weights board of JevBench, a public third-party leaderboard for decision models.¹ [Model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [JevBench open-weights board](https://benchmarkheaven.com/jev-models)
 
-JevBench is a public leaderboard for decision models. It ranks open-weights and API models separately, and only systems within its cost and latency limits enter the capability ranking.
+JevBench is a public leaderboard for decision models. It tests decisions of a defined type: a system gets the current state of an application and a limited set of criteria, and returns a structured answer and, where supported, probabilities. It ranks open-weights and API models separately, and only systems within its cost and latency limits enter the capability ranking.
 
 Each department in our fleet has an AI project manager, and the fleet’s AI members run on models from six providers across five harnesses.
 
