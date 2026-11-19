@@ -9,7 +9,7 @@ The sentence that changed is in the third value. Under the final wording, a memb
 
 ## Keep the objection and the reasons for the final wording
 
-Use [fleet-values](../../skills/fleet-values/SKILL.md) to organize the discussion. Read the project card, member roster and current values. Before changing a sentence, find out why the team adopted it.
+Use [`fleet-values`](../../skills/fleet-values/SKILL.md) to organize the discussion. Read the project card, member roster and current values. Before changing a sentence, find out why the team adopted it.
 
 1. The member raising an objection identifies the sentence, gives an example of whose decision it would be under that wording, and proposes a revision. The member distinguishes direct observations from inferences.
 2. The project manager brings the original sentence, proposed wording, remaining disagreements and a recommendation to the role authorized by the approval table. In our case, the human decided the final wording of the values. Proposals still under discussion stay on the candidate list.

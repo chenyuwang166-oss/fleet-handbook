@@ -14,7 +14,7 @@ The handbook is cloned into your home directory, and the skills are installed in
 
 The installer writes only skill files. It does not modify project instructions. Existing identical skill files are left alone; different files stop the install before any writes. Preserve or move the existing skill directory yourself before switching language or updating. The installer does not delete reader files.
 
-In the new session, tell the AI your long-term goal, one decision you face now and which project materials it can check. Have `fleet-setup` create or extend the project card with who supplies the evidence, who checks it, when to send the work back and which decision you reserve. Work through that decision and hand the original deliverable, the conclusion and any open questions to the next person or session. Draw an org chart if it helps clarify the roles.
+In the new session, tell the AI what you want your project to achieve over time, who is working on it now, and what materials you have. Ask it to show you a table of roles and an org chart that includes you. Once you have looked over the roles, choose a decision you need to make now and give the fleet its first assignment. You can use the prompt in [Build a fleet for my project](../README.md#build-a-fleet-for-my-project).
 
 See [TESTING.md](../TESTING.md) for tested workflows and results.
 

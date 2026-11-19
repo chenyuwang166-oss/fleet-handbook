@@ -6,7 +6,7 @@ If the reviewer objects, they point to the passage or file, identify the unmet c
 
 ## Define the task first
 
-Use [fleet-taskbook](../../skills/fleet-taskbook/SKILL.md) to write a task brief. Give the author a clear goal, enough material, and room to choose an approach. A member without access to the chat history should be able to find the inputs, know what it can change, understand the acceptance criteria and identify the receiver.
+Use [`fleet-taskbook`](../../skills/fleet-taskbook/SKILL.md) to write a task brief. Give the author a clear goal, enough material, and room to choose an approach. A member without access to the chat history should be able to find the inputs, know what it can change, understand the acceptance criteria and identify the receiver.
 
 Fill in the [task-brief template](../../skills/fleet-setup/templates/en/task-brief.md):
 
@@ -24,7 +24,7 @@ When a premise fails, the author should raise it with evidence. The project mana
 
 ## Assign an independent reviewer
 
-The project manager uses [fleet-dispatch](../../skills/fleet-dispatch/SKILL.md) to check the member roster and assign the writing to a suitable member whose model comes from a different provider than the current host’s. Once the deliverable arrives, choose a reviewer whose provider differs from the actual author’s. Verify the provider in the roster. Role names, tools and sessions do not establish who supplied a model, and the same tool can connect to several providers. Resolve any missing provider information, untested call or incomplete sign-in before dispatch.
+The project manager uses [`fleet-dispatch`](../../skills/fleet-dispatch/SKILL.md) to check the member roster and assign the writing to a suitable member whose model comes from a different provider than the current host’s. Once the deliverable arrives, choose a reviewer whose provider differs from the actual author’s. Verify the provider in the roster. Role names, tools and sessions do not establish who supplied a model, and the same tool can connect to several providers. Resolve any missing provider information, untested call or incomplete sign-in before dispatch.
 
 Give the reviewer the brief, source material, deliverable and acceptance criteria. Specify the facts, calculations or conclusions to check. Ask the reviewer to identify any missing material. If the review comes back with a general “no issues,” the project manager checks which items the reviewer actually examined.
 

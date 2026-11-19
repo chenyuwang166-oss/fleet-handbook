@@ -7,7 +7,7 @@ An AI fleet is an organization. Organizations can be open source too. You can se
 <a id="change-duty-role"></a>
 One day, an AI project manager kept getting interrupted by job monitoring and status checks. It proposed a duty role, with the work handled mainly by programs. The human agreed, and the role was created.
 
-Assign a task first. Once it is done, look for work that recurs. Members can propose a new role to handle it. The approval table names who can decide. The [role card](../../skills/fleet-setup/templates/en/role-card.md) records why the role exists, what falls within its remit, what it can decide, when it must hand a decision back, who accepts its work and what evidence they need.
+After members in the existing roles finish an assignment, look for work that recurs. Members can propose a new role to handle it. The approval table names who can decide. The [role card](../../skills/fleet-setup/templates/en/role-card.md) records why the role exists, what falls within its remit, what it can decide, when it must hand a decision back, who accepts its work and what evidence they need.
 
 For example, recurring attention to deliverables and checks may call for a quality-management role. Ongoing work on roles, responsibilities and shared rules may call for an organization and culture adviser. Quality management examines the output and whether checks are effective. The organization and culture adviser makes recommendations; creating the role does not itself add another layer of assignment or approval.
 
@@ -47,21 +47,23 @@ These five levels describe working practices. Judge them by what you have alread
 
 | Level | Current practice | What to add next |
 |---|---|---|
-| L1: Working with one AI | The human gives instructions round by round and decides the next step | Use [fleet-taskbook](../../skills/fleet-taskbook/SKILL.md) to define a task's goal, boundaries and deliverables, then distinguish execution from checking |
-| L2: Working in separate roles | Work is split by role: one AI switching roles, or several AIs each handling a part, without written handoff steps yet | Use [fleet-setup](../../skills/fleet-setup/SKILL.md) to record assignments, inputs, outputs and receivers; use [fleet-taskbook](../../skills/fleet-taskbook/SKILL.md) to arrange the handoffs |
-| L3: Several AIs following a workflow | Different members pass outputs along agreed steps | Verify providers, use [fleet-dispatch](../../skills/fleet-dispatch/SKILL.md) to assign work to another provider's member, and choose a reviewer from a different provider than the author; check completion, delivery and acceptance separately |
-| L4: AIs from different providers divide and review work | Writing and review are separate, with judgments checked by a different source | Use [fleet-memory](../../skills/fleet-memory/SKILL.md) for continuity, verifying actual results and recording unfinished work and pending human decisions; use [fleet-values](../../skills/fleet-values/SKILL.md) to agree on values and [fleet-chart](../../skills/fleet-chart/SKILL.md) to check departments and responsibilities, including the human |
-| L5: A standing AI fleet | It has departments, memory and values, with the human inside the organization | Improve the next handoff: use [fleet-memory](../../skills/fleet-memory/SKILL.md) to specify who resumes, when and from what actual state; use [fleet-values](../../skills/fleet-values/SKILL.md) to revisit judgments beyond the rules and adjust arrangements based on results |
+| L1: Working with one AI | The human gives instructions round by round and decides the next step | Use [`fleet-taskbook`](../../skills/fleet-taskbook/SKILL.md) to define a task's goal, boundaries and deliverables, then distinguish execution from checking |
+| L2: Working in separate roles | Work is split by role: one AI switching roles, or several AIs each handling a part, without written handoff steps yet | Use [`fleet-setup`](../../skills/fleet-setup/SKILL.md) to record assignments, inputs, outputs and receivers; use [`fleet-taskbook`](../../skills/fleet-taskbook/SKILL.md) to arrange the handoffs |
+| L3: Several AIs following a workflow | Different members pass outputs along agreed steps | Verify providers, use [`fleet-dispatch`](../../skills/fleet-dispatch/SKILL.md) to assign work to another provider's member, and choose a reviewer from a different provider than the author; check completion, delivery and acceptance separately |
+| L4: AIs from different providers divide and review work | Writing and review are separate, with judgments checked by a different source | Use [`fleet-memory`](../../skills/fleet-memory/SKILL.md) for continuity, verifying actual results and recording unfinished work and pending human decisions; use [`fleet-values`](../../skills/fleet-values/SKILL.md) to agree on values and [`fleet-chart`](../../skills/fleet-chart/SKILL.md) to check departments and responsibilities, including the human |
+| L5: A standing AI fleet | It has departments, memory and values, with the human inside the organization | Improve the next handoff: use [`fleet-memory`](../../skills/fleet-memory/SKILL.md) to specify who resumes, when and from what actual state; use [`fleet-values`](../../skills/fleet-values/SKILL.md) to revisit judgments beyond the rules and adjust arrangements based on results |
 
 At L5, pick a handoff between sessions, a delivery or a disputed decision and check it. Can the next member find the material, establish the current state and take over responsibility? Fill the gaps you find.
 
 ## Where to start
 
-Start with a decision in your project. Ask the project manager to use [fleet-setup](../../skills/fleet-setup/SKILL.md) to check the project card, member roster and approval table. Record whose next step depends on the decision, who delivers the original work, who can accept it, when to send it back and which decision is yours. Use that brief to produce one deliverable, send it for independent review, and leave the conclusion and open questions for the next member.
+Ask the project manager to use [`fleet-setup`](../../skills/fleet-setup/SKILL.md) to build a fleet for your project. Describe its long-term goal, who works on it now and what material you have. Ask for a table of roles that reflects existing assignments and an org chart that includes you. Use them to check who reports to whom, who checks whose work and which decisions stay with you.
+
+Once you have seen the chart, choose a decision you need to make now for the first assignment. Before assigning the work, the project manager shows you a brief naming who delivers the original files, who accepts them, what would send the work back and which step you decide. Once you approve it, a member does the work and a peer checks it. Ask a model from another provider for an independent review, or mark that review as pending if you have only one provider. Leave the deliverable, the conclusion and open questions for the next member.
 
 ## Draw the chart once the work has owners
 
-In the [member roster](../../skills/fleet-setup/templates/en/members.md), record each role, its department, who it reports to, its assigned model, how to call that model, what the role does and who receives its work. Verify the models and providers, test each call, then use [fleet-chart](../../skills/fleet-chart/SKILL.md) to draw the organization from the roster. Include the human in the chart.
+In the [member roster](../../skills/fleet-setup/templates/en/members.md), record each role, its department, who it reports to, its assigned model, how to call that model, what the role does and who receives its work. Use [`fleet-chart`](../../skills/fleet-chart/SKILL.md) to draw the org chart from the roster and include the human. The project manager verifies the models and providers before the first assignment goes out, and asks you before testing each calling method.
 
 <img src="../../assets/chart-en.png" alt="AI fleet organization chart" width="640">
 

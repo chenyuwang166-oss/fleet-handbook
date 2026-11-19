@@ -36,7 +36,7 @@ The three accounts above show what changed. We have no before-and-after measurem
 
 ## Can I start with just one model provider?
 
-Yes. Pick a decision in your project, write the task brief, deliver the original files and leave a handoff. A fresh session can help spot an oversight. Keep cross-provider review marked as pending until you have connected and tested a second provider. Then use the providers listed in the roster to choose an independent reviewer. See [Chapter 2](02-write-and-review.md).
+Yes. Build the fleet with the members you have and look over the org chart. Then choose a decision you need to make now, write the task brief, deliver the original files and leave a handoff. A fresh session can help spot an oversight. Keep cross-provider review marked as pending until you have connected and tested a second provider. Then use the providers listed in the roster to choose an independent reviewer. See [Chapter 2](02-write-and-review.md).
 
 ## Can I trust work after another provider reviews it?
 
@@ -66,6 +66,8 @@ Open the [nine-question self-check](../../levels/index.html) in your browser and
 
 ## Once the skills are installed, what should I do first?
 
-Start with a decision in your project. Tell the project manager, “This week we need to decide [a specific choice]. The source material is in [location]. Please write down who will deliver the original files, who will check them, what would send the work back and which decision is mine.”
+Use the [opening prompt in the README](../../README.md#build-a-fleet-for-my-project) to describe your long-term goal, who works on the project now and what material you have. The project manager gives you a table of roles and an org chart that includes you. Check who reports to whom, who checks whose work and which decisions stay with you.
+
+Look over the chart, then choose a decision you need to make now. Ask the project manager for the first task brief. It should say who delivers the original files, who checks them, what would send the work back and which step you decide. Approve the brief before the work goes out.
 
 Return the deliverable, the acceptance decision and any open questions. The next member should be able to open the work, trace the reason for the decision and say which step comes next. To see how an assignment grew into a standing role, read [the duty-role account in Chapter 1](01-what-is-an-ai-fleet.md#change-duty-role).

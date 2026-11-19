@@ -22,7 +22,7 @@ Only the project manager role maintains the project card. Other roles propose ch
 
 The project card tells the next member where to look. The handoff identifies the work to take over. The decision log explains why things were decided that way. Keep the history in the latter two; the project card carries only what is needed to resume work.
 
-Create these files with [fleet-setup](../../skills/fleet-setup/SKILL.md), then use [fleet-memory](../../skills/fleet-memory/SKILL.md) to carry work forward. The root `CLAUDE.md` references `AGENTS.md`. A newly created file contains just `@AGENTS.md`. Preserve existing files and maintain only the content or reference in their “AI Fleet Project Card” section. Explicitly read the project card when starting, and verify that the host has loaded the reference.
+Create these files with [`fleet-setup`](../../skills/fleet-setup/SKILL.md), then use [`fleet-memory`](../../skills/fleet-memory/SKILL.md) to carry work forward. The root `CLAUDE.md` references `AGENTS.md`. A newly created file contains just `@AGENTS.md`. Preserve existing files and maintain only the content or reference in their “AI Fleet Project Card” section. Explicitly read the project card when starting, and verify that the host has loaded the reference.
 
 All these records stay in the project you specify. Tasks and deliverables also point to files inside the project so they can be checked and handed over.
 
@@ -60,7 +60,7 @@ Waking up is for moving the work forward, not for taking a look. Three patterns 
 
 If nothing can be done, write in the handoff why and when you will check again, then ask the project manager to assign work; a project manager with nothing to do tells the human and proposes one or two items to queue next. Do not just wait. The tool's scheduler only wakes members up, and it does not fire while the tool is closed or the computer is asleep. Nothing in this package checks the rest for you: re-queuing work after a milestone, routing items that wait for a human and telling a person when something fails are for members to check using the steps above. Write handoffs that a person can pick up as well.
 
-To have the fleet wake on schedule and move itself forward one round, see [fleet-rounds](../../skills/fleet-rounds/SKILL.md) (experimental).
+To have the fleet wake on schedule and move itself forward one round, see [`fleet-rounds`](../../skills/fleet-rounds/SKILL.md) (experimental).
 
 ## Write before stopping so someone can take over
 

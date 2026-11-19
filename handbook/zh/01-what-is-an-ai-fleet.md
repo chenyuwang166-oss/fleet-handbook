@@ -7,7 +7,7 @@
 <a id="change-duty-role"></a>
 有一天，一位 AI 项目经理被盯作业、查状态这类事反复打断。它提出设一个值班岗，活主要交给程序。人同意了，岗就设了。
 
-先交一项任务，做过之后再看哪类工作反复出现。成员可以据此提出新岗位，按审批流里的分工决定是否设岗。[岗位卡](../../skills/fleet-setup/templates/zh/岗位卡.md)写清设岗理由、职责和边界、能定什么、什么时候要交回、由谁验收，以及验收时看什么证据。
+现有岗位做完一项任务后，可以回看哪类工作反复出现。成员可以据此提出新岗位，按审批流里的分工决定是否设岗。[岗位卡](../../skills/fleet-setup/templates/zh/岗位卡.md)写清设岗理由、职责和边界、能定什么、什么时候要交回、由谁验收，以及验收时看什么证据。
 
 例如，交付和检查需要持续有人关注时，可以提出质量管理岗；岗位、分工和共同规则需要持续梳理时，可以提出组织与文化参谋岗。质量管理关注成果与检查是否有效；组织与文化参谋提出建议，不因设了这个岗就增加一层派活或审批。
 
@@ -47,21 +47,23 @@ AI 舰队讲的是它怎么干活，硅基组织讲的是它是什么。我们�
 
 | 级别 | 现在的做法 | 下一步多做什么 |
 |---|---|---|
-| L1：用一个 AI | 人逐轮提出要求，决定下一步 | 用 [fleet-taskbook](../../skills/fleet-taskbook/SKILL.md) 把一件事的目标、边界和交付写清，再分出执行与检查职责 |
-| L2：按角色分开干活 | 按角色分开做：一个 AI 切换角色，或几个 AI 各管一块，还没有写好的接力步骤 | 用 [fleet-setup](../../skills/fleet-setup/SKILL.md) 写成员分工，把每棒的输入、交付和接手人落到文件，用 [fleet-taskbook](../../skills/fleet-taskbook/SKILL.md) 安排接力 |
-| L3：几个 AI 按流程接力 | 不同成员按约定传递成果 | 核实模型厂商，用 [fleet-dispatch](../../skills/fleet-dispatch/SKILL.md) 派给另一家的成员，安排与作者厂商不同的审核者；完成、交付、合格分开检查 |
-| L4：几家厂商的 AI 分工、互相审 | 写与审分开，判断由不同来源检验 | 用 [fleet-memory](../../skills/fleet-memory/SKILL.md) 接续工作，交接时核对实际结果，记下没做完和待人定的事；用 [fleet-values](../../skills/fleet-values/SKILL.md) 共同定价值观，用 [fleet-chart](../../skills/fleet-chart/SKILL.md) 核对部门和职责，并把人画进去 |
-| L5：常设的 AI 舰队 | 有部门、有记忆、有价值观，人在组织里面 | 完善下一轮承接：用 [fleet-memory](../../skills/fleet-memory/SKILL.md) 写清谁接、何时接和实际状态；用 [fleet-values](../../skills/fleet-values/SKILL.md) 复看规则之外的取舍，按结果调整安排 |
+| L1：用一个 AI | 人逐轮提出要求，决定下一步 | 用 [`fleet-taskbook`](../../skills/fleet-taskbook/SKILL.md) 把一件事的目标、边界和交付写清，再分出执行与检查职责 |
+| L2：按角色分开干活 | 按角色分开做：一个 AI 切换角色，或几个 AI 各管一块，还没有写好的接力步骤 | 用 [`fleet-setup`](../../skills/fleet-setup/SKILL.md) 写成员分工，把每棒的输入、交付和接手人落到文件，用 [`fleet-taskbook`](../../skills/fleet-taskbook/SKILL.md) 安排接力 |
+| L3：几个 AI 按流程接力 | 不同成员按约定传递成果 | 核实模型厂商，用 [`fleet-dispatch`](../../skills/fleet-dispatch/SKILL.md) 派给另一家的成员，安排与作者厂商不同的审核者；完成、交付、合格分开检查 |
+| L4：几家厂商的 AI 分工、互相审 | 写与审分开，判断由不同来源检验 | 用 [`fleet-memory`](../../skills/fleet-memory/SKILL.md) 接续工作，交接时核对实际结果，记下没做完和待人定的事；用 [`fleet-values`](../../skills/fleet-values/SKILL.md) 共同定价值观，用 [`fleet-chart`](../../skills/fleet-chart/SKILL.md) 核对部门和职责，并把人画进去 |
+| L5：常设的 AI 舰队 | 有部门、有记忆、有价值观，人在组织里面 | 完善下一轮承接：用 [`fleet-memory`](../../skills/fleet-memory/SKILL.md) 写清谁接、何时接和实际状态；用 [`fleet-values`](../../skills/fleet-values/SKILL.md) 复看规则之外的取舍，按结果调整安排 |
 
 到了 L5，还可以挑一次跨会话的交接、一件交付或一个有分歧的决定来核对。下一位能找到材料、辨明状态、接住责任吗？发现缺口，就补对应的安排。
 
 ## 从哪一步开始
 
-从你的项目里挑一个要过的关口。请项目经理用 [fleet-setup](../../skills/fleet-setup/SKILL.md) 核对项目卡、成员名册和审批流，写清这个决定会影响谁的下一步，谁交原件、谁验收、什么情况退回、哪件事由你定。按这份任务书做完一件交付，交给独立审核者，收工前把结论和待决项留给下一位。
+先请项目经理用 [`fleet-setup`](../../skills/fleet-setup/SKILL.md) 给你的项目搭一支舰队。告诉它项目的长期目标、现在谁在做、手头有哪些材料。请它沿用已有分工，交回岗位表和一张把你也画进去的组织图，让你看清谁向谁汇报、谁验谁的活、哪些事留给你定。
+
+看过图，再挑一件眼下要拍板的事派第一单。项目经理先把任务书给你过目，写清谁交原件、谁验收、什么情况退回、哪一步由你定。确认后派活，由同伴核对，再请另一家模型独立审核。只有一家时，把跨厂商独审记为待办。收工前把交付、结论和待决项留给下一位。
 
 ## 有了实际分工，再看组织图
 
-在[成员名册](../../skills/fleet-setup/templates/zh/成员.md)里写明岗位、部门、向谁汇报、由哪个模型承担、怎么调用、做什么、向谁交付。核实模型和厂商，逐一测通调用，再用 [fleet-chart](../../skills/fleet-chart/SKILL.md) 从名册画图，把人也画进去。
+在[成员名册](../../skills/fleet-setup/templates/zh/成员.md)里写明岗位、部门、向谁汇报、由哪个模型承担、怎么调用、做什么、向谁交付。用 [`fleet-chart`](../../skills/fleet-chart/SKILL.md) 从名册画图，把人也画进去。派第一单前，再核实模型和厂商，经你同意后逐一测试调用方式。
 
 <img src="../../assets/chart-zh.png" alt="AI 舰队组织图" width="640">
 

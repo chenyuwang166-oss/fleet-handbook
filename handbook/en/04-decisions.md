@@ -9,7 +9,7 @@ The role could approve one action in one repository. The repository had to be pr
 
 ## Put the limits in the approval table
 
-Use the [approval table template](../../skills/fleet-setup/templates/en/approvals.md) from [fleet-setup](../../skills/fleet-setup/SKILL.md) when the same decision keeps people waiting. Name the role, the kind of action it can approve, the conditions that must hold and who takes over when they change.
+Use the [approval table template](../../skills/fleet-setup/templates/en/approvals.md) from [`fleet-setup`](../../skills/fleet-setup/SKILL.md) when the same decision keeps people waiting. Name the role, the kind of action it can approve, the conditions that must hold and who takes over when they change.
 
 For example, you might let authors fix the formatting of internal drafts. A change to a fact or conclusion goes to a reviewer for verification. External release goes to the human. When a proposed action falls outside a role's authority, the member returns the original material, a recommendation and the reasoning. Other authorized work can continue.
 
@@ -36,11 +36,11 @@ Informing someone is different from requesting approval. Authorized members make
 
 When personal involvement is required, prepare the material and a reviewable result before handing over. Silence adds no authority. Members cannot authorize themselves by writing a new rule.
 
-To catch new issues and comments in an open-source project, draft replies and changes, and collect them into a list for human approval, see [fleet-issues](../../skills/fleet-issues/SKILL.md) (experimental).
+To catch new issues and comments in an open-source project, draft replies and changes, and collect them into a list for human approval, see [`fleet-issues`](../../skills/fleet-issues/SKILL.md) (experimental).
 
 ## Make the goal clear and keep constraints few
 
-Use [fleet-taskbook](../../skills/fleet-taskbook/SKILL.md) to apply authority to a specific task. State what may be read and changed, and existing authorization for spending, account credentials, external release and irreversible deletion. Explain the risks and consequences of other choices, leaving the author to choose an approach.
+Use [`fleet-taskbook`](../../skills/fleet-taskbook/SKILL.md) to apply authority to a specific task. State what may be read and changed, and existing authorization for spending, account credentials, external release and irreversible deletion. Explain the risks and consequences of other choices, leaving the author to choose an approach.
 
 When material is missing, separate work that can proceed independently. Return actions whose boundaries are unclear. If the task brief itself has a problem, explain the evidence and a recommended change for the project manager to address.
 
@@ -48,7 +48,7 @@ Compare the approval table with the task brief. If the table delegates a matter 
 
 ## Run a mechanical check before release
 
-[fleet-precheck](../../skills/fleet-precheck/SKILL.md) checks each line against a word list maintained by the project and reports ERROR or WARN. First identify the files being released, then check that the list covers internal terminology, sensitive content and exaggerated claims. The example word list demonstrates the format; keep your actual list in your own project.
+[`fleet-precheck`](../../skills/fleet-precheck/SKILL.md) checks each line against a word list maintained by the project and reports ERROR or WARN. First identify the files being released, then check that the list covers internal terminology, sensitive content and exaggerated claims. The example word list demonstrates the format; keep your actual list in your own project.
 
 | Result | Action |
 |---|---|

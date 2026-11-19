@@ -8,7 +8,7 @@ By MeTask AI Lab. [Who we are and how to reach us](#who-we-are)
 
 **We're open-sourcing more than the model: the organization that trained it.**
 
-This organization rewrites its own roles and rules as it works, iterating like code. This handbook is its source code: the roles, rules and skills it runs on.
+This organization rewrites its own roles and rules as it works, iterating like code. This handbook is its source code: the roles, rules and skills our fleet runs on.
 
 As of November 19, 2026, that #2 is its Capability Score rank on the open-weights board of JevBench, a public third-party leaderboard for decision models.¹ [Model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [JevBench open-weights board](https://benchmarkheaven.com/jev-models)
 
@@ -60,21 +60,21 @@ After it shows you the chart, it asks you to choose a decision for the first ass
 Use fleet-setup to build a fleet for my project.
 My project: [the long-term goal, in one sentence]
 Who works on it now: [for example: just me, plus two AI tools]
-Material at hand: [file paths, links or a few lines of explanation. Leave out keys and passwords.]
+Material at hand: [file paths, links or a few lines of explanation, or none. Leave out keys and passwords.]
 
 Please give me:
 - which roles it needs, and what each one is responsible for and delivers
 - who reports to whom, and who checks whose work
 - which decisions must stay with me
-If my project already has rules, follow them. Don't start a new set.
+If my project already has rules, follow them instead of starting a new set.
 When the fleet is set up, use fleet-chart to draw an org chart with me in it. Then write down what a new person or a fresh session should check first before taking over.
 ```
 
 | When | What to do | How to tell it is done |
 |---|---|---|
-| Build the fleet | Describe the project, who works on it and what material you have. The AI lists the roles, who reports to whom and which decisions stay with you, then draws the org chart. | The role table says what each role does and delivers. The model assignment table in the same file says who checks the work under “Accepted by”. The reporting lines match the table of roles, and you’re on the chart. |
+| Build the fleet | Describe the project, who works on it and what material you have. The AI lists the roles, who reports to whom and which decisions stay with you, then draws the org chart. | The role table says what each role does and delivers. The model assignment table in the same file names the reviewer in the “Accepted by” column. The reporting lines match the table of roles, and you’re on the chart. |
 | First assignment | Choose a decision you already need to make. One member does the work and another checks it against criteria agreed up front. If they disagree, the role with authority decides. | Check three things separately. Is the work finished? Do you have the deliverable? Did it pass review? If you have only one model provider, mark review by another provider as pending. |
-| Next handoff | A different member or a fresh session takes over using only the project notes (`AGENTS.md` in the project root), the deliverable and the handoff notes (`fleet/handoff.md`). | They can say what to continue, why and which step must wait. Propose changing a rule only when the same problem keeps coming up. |
+| Next handoff | A different member or a fresh session takes over using only the project notes (`AGENTS.md` in the project root), the deliverable and the handoff notes (`fleet/handoff.md`). | They can say what to pick up next, why, and which step has to wait. Propose changing a rule only when the same problem keeps coming up. |
 
 In our Codex test, the time from the first prompt to seeing the chart was about 6 minutes at medium reasoning effort and about 9 minutes at the highest effort, excluding typing time.
 
@@ -84,7 +84,7 @@ Each line on the chart links a role to the role it reports to. Each role has a s
 
 ### First assignment: try the fleet on a real decision
 
-Once your fleet is in place, choose a decision you need to make now, such as what goes into this release, which of two options to choose, or whether a batch of results meets your criteria. Your AI will show you the first task brief before it assigns the work. The brief says who does the work, who checks it, what sends the work back and which step you decide.
+Once your fleet is in place, choose a decision you need to make now, such as what goes into this release, which of two options to choose, or whether a batch of results meets your criteria. Your AI will show you the first task brief before it assigns the work. The brief says who does the work, who checks it, what would send it back, and which step you decide.
 
 ### Optional board
 
@@ -92,11 +92,15 @@ To see who is waiting on whom, ask `fleet-chart` to make a board from your proje
 
 ## Hand back the evidence so the next member can take over
 
-Use `fleet-taskbook` to name the original deliverable, the acceptance criteria and who has authority to decide. For independent cross-provider review, use `fleet-dispatch` to assign the author and reviewer to models from different providers. If the project manager wrote part of the deliverable, a reviewer from another provider checks that part too. Verify the author’s and reviewer’s providers and check that you can invoke the second provider through its CLI or API. Give the reviewer the brief, original deliverable, source material and acceptance conditions agreed before work began. With command-line access, give the project manager the invocation command from the [verified invocation methods](install/README.md#verified-invocation-methods). With API access, set the address, model name and key in environment variables and pass only their names to the project manager. [API setup](install/README.md#api)
+Use `fleet-taskbook` to write the brief (in `fleet/task-briefs/`). Agree on what evidence to use, which file the author will deliver, what it takes to pass review and who can make the decision.
 
-The reviewer opens the original deliverable and checks it against the agreed criteria. If a check fails, the reviewer gives the author the file location, the unmet criterion and the evidence, then checks the revision. If the author and reviewer disagree about which criterion applies, keep both sets of reasons and the original evidence. Take the open question to a member named in the brief who has authority to accept the work and took no part in writing it. If the decision exceeds that member’s authority, escalate it according to the approval table. Record the conclusion in the decision log so the affected roles can act on it. With only one provider, hand over the original deliverable and write the handoff. Mark independent cross-provider review **pending**.
+Use `fleet-dispatch` to assign the work to the author. A peer checks the file against the brief first. For the independent review that follows, choose a model from a provider other than the author’s. If the project manager wrote part of the file, another provider’s model checks that part too. Verify which provider each model comes from and that the second provider’s CLI or API works. For CLI access, give the project manager the [verified command](install/README.md#verified-invocation-methods). For API access, set the address, model name and key in environment variables and give the project manager only their names. See [API setup](install/README.md#api).
 
-Before stopping, use [`fleet-memory`](skills/fleet-memory/SKILL.md) to record separately whether the run ended, the deliverable arrived and the work passed review. Leave the next member the original deliverable’s location, the reasons for the decision and any open questions. Once the next round starts, record what that member took over.
+Give the reviewer the brief, the file the author produced and the same source material. The reviewer opens the file and checks each requirement agreed up front. If something falls short, the reviewer points to the exact spot, explains which requirement it misses and shows why. The reviewer checks the revised file when the author sends it back.
+
+If they disagree about which requirement applies, keep both explanations and the material they used. Ask the member named in the brief to decide. They must have authority to accept the work and have had no part in writing it. If the question goes beyond their authority, the project’s approval table (`fleet/approvals.md`) says who can decide. Write down the decision and its reasons (`fleet/decisions.md`) so the roles it affects can act on it.
+
+Before stopping, use [`fleet-memory`](skills/fleet-memory/SKILL.md) to leave handoff notes for the next member (`fleet/handoff.md`). Answer three questions separately. Did the run finish? Did the file arrive? Did it pass review? The next member starts with the project notes (`AGENTS.md` in the project root) and your handoff notes, so include the file’s location, the reasons for the decision and any open questions. If you have only one provider, deliver the file and note that a second provider still needs to check it. Once the next member starts, record which work they picked up.
 
 ## What you can use
 
@@ -106,17 +110,17 @@ The nine skills are instructions an AI member can follow. Choose one for the pro
 
 | When you need to… | Skill | Handbook |
 |---|---|---|
-| Name who owns the next decision, what counts as success and who has authority | [`fleet-setup`](skills/fleet-setup/SKILL.md) | [Chapter 1](handbook/en/01-what-is-an-ai-fleet.md) |
-| Write a brief that names the evidence, deliverable, reviewer and reasons for return | [`fleet-taskbook`](skills/fleet-taskbook/SKILL.md) | [Chapter 2](handbook/en/02-write-and-review.md) |
-| Assign work, collect the original and arrange an independent review by another provider’s model | [`fleet-dispatch`](skills/fleet-dispatch/SKILL.md) | [Chapter 2](handbook/en/02-write-and-review.md) |
-| Hand over a decision and its reasons or try a change to a recurring problem | [`fleet-memory`](skills/fleet-memory/SKILL.md) | [Chapter 3](handbook/en/03-memory.md) |
-| See who is responsible, what is waiting and what has been accepted | [`fleet-chart`](skills/fleet-chart/SKILL.md) | [Chapter 1](handbook/en/01-what-is-an-ai-fleet.md) |
+| Use the project’s goals and current team to draw up a table of roles (`fleet/members.md`), showing who does what, who checks it and what the human decides | [`fleet-setup`](skills/fleet-setup/SKILL.md) | [Chapter 1](handbook/en/01-what-is-an-ai-fleet.md) |
+| Write down what evidence the decision needs, what to deliver, how to check it and when to ask for changes | [`fleet-taskbook`](skills/fleet-taskbook/SKILL.md) | [Chapter 2](handbook/en/02-write-and-review.md) |
+| Assign the work, collect the file and ask a model from another provider to check it independently | [`fleet-dispatch`](skills/fleet-dispatch/SKILL.md) | [Chapter 2](handbook/en/02-write-and-review.md) |
+| Help the next member resume work from project notes, handoff notes and past decisions. Flag recurring problems for review | [`fleet-memory`](skills/fleet-memory/SKILL.md) | [Chapter 3](handbook/en/03-memory.md) |
+| Use the role table to draw an org chart that includes the human. Track progress on the board and save the chart and weekly card as images | [`fleet-chart`](skills/fleet-chart/SKILL.md) | [Chapter 1](handbook/en/01-what-is-an-ai-fleet.md) |
 | Check a draft against your list of internal terms and risky phrases before release | [`fleet-precheck`](skills/fleet-precheck/SKILL.md) | [Chapter 4](handbook/en/04-decisions.md) |
-| Turn a disagreement into a draft principle for the role named in the approval table to decide | [`fleet-values`](skills/fleet-values/SKILL.md) | [Chapter 5](handbook/en/05-values.md) |
-| Arrange scheduled checks and reminders on a host that supports scheduling, and hand off the next round | [`fleet-rounds`](skills/fleet-rounds/SKILL.md) (experimental) | [Chapter 3](handbook/en/03-memory.md) |
+| Resolve a disagreement. Members explain their choices, the project manager sums up their reasons, and the role named in the approval table decides | [`fleet-values`](skills/fleet-values/SKILL.md) | [Chapter 5](handbook/en/05-values.md) |
+| Schedule checks and reminders on a host that supports them, carry out one round of agreed work within your authority and leave notes for the next member | [`fleet-rounds`](skills/fleet-rounds/SKILL.md) (experimental) | [Chapter 3](handbook/en/03-memory.md) |
 | Collect issues and comments, draft replies or fixes and bring them to a human for approval | [`fleet-issues`](skills/fleet-issues/SKILL.md) (experimental) | [Chapter 4](handbook/en/04-decisions.md) |
 
-We are still trying the two skills marked experimental in our own fleet and will revise them based on what we learn. You also get [project cards, role cards and collaboration templates](skills/fleet-setup/templates/en/) and [answers to common questions](handbook/en/faq.md). The skills use the Agent Skills format. Your existing tools do the work.
+We are still trying the two skills marked experimental in our own fleet and will revise them based on what we learn. You also get [templates for project notes, role descriptions and working together](skills/fleet-setup/templates/en/) and [answers to common questions](handbook/en/faq.md). The skills use the Agent Skills format. Your existing tools do the work.
 
 ## Five principles
 
@@ -142,7 +146,7 @@ The #2 is its place in the Capability Score ranking on the JevBench [open-weight
 
 - The Capability Score ranking covers only systems within the cost and latency caps: 243 of the 261 systems on the open-weights board.
 - It ranks ahead of the decision models from Perplexity, H2O.ai, StartLux and other teams.
-- Its Capability Score is more than 12% higher than Google's Gemini Decision 1 and Microsoft's Microsoft-Decision-1, both on the API board, and 17.7% higher than Jev 1.14.0, the leaderboard's closed reference model from TypeSafe AI.
+- Its Capability Score is more than 12% higher than Google's Gemini Decision 1 and Microsoft's Microsoft-Decision-1, both on the API board. MetaDecision scored 17.7% higher than the leaderboard’s closed reference model, TypeSafe AI’s Jev 1.14.0.
 - The leaderboard tightened its rules in late October: a decision that takes longer than 10 seconds counts as wrong, and cost is measured by GPU time.
 - Leaderboard: https://benchmarkheaven.com/jev-models
 

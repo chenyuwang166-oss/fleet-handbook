@@ -58,7 +58,7 @@ git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbo
 用 fleet-setup 给我的项目搭一支舰队。
 我的项目：［一句话说清长期目标］
 现在谁在做：［比如：我一个人，加两个 AI 工具］
-手头的材料：［文件路径、链接或几句说明，请别放密钥和密码］
+手头的材料：［文件路径、链接或几句说明，没有就写“没有”；请别放密钥和密码］
 
 请交回：
 - 要哪些岗位，各自负责什么、交什么
@@ -90,11 +90,15 @@ git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbo
 
 ## 交回证据，让下一位能接手
 
-用 `fleet-taskbook` 写下交什么原件、按什么条件验收和谁有权决定。要做跨厂商独审，用 `fleet-dispatch` 把作者和审核者安排给不同厂商的模型。项目经理如果也写了内容，这部分同样交另一家审。先核实作者和审核者的模型厂商，并确认第二家的命令行或 API 能实际调用。命令行写法可查[核实过的调用方式](install/README.zh-CN.md#核实过的调用方式)。走 API 时，把接口地址、模型名和密钥设成环境变量，只把变量名告诉项目经理。见[接口设置](install/README.zh-CN.md#接口)。
+用 `fleet-taskbook` 把要求写进任务书（`fleet/任务书/`）。先约好看哪些材料、作者要交哪个文件、怎样才算通过、谁能拍板。
 
-审核者打开原件，按事先约定的条件验。哪一项没过，就把原件位置、未满足的条件和依据退给作者；作者交回修订稿后再复核。如果分歧在于该用哪条标准，保留双方理由和原始依据，把待决项交给任务书里有验收权、又未参与撰写的成员；超出其权限的，按审批流上报。结论记进决定记录，影响到的岗位按新决定继续。只有一家厂商时，仍可交付原件、写交接，把“跨厂商独审”记为待办。
+用 `fleet-dispatch` 把工作派给作者。先请同伴按任务书的要求核对文件，再请与作者来自不同厂商的模型独立检查。项目经理自己写的部分，也交给另一家检查。先核实两个模型分别来自哪家，再确认第二家的命令行工具或 API 能用。用命令行时，把[核实过的命令](install/README.zh-CN.md#核实过的调用方式)给项目经理。用 API 时，把接口地址、模型名和密钥设成环境变量，只把变量名告诉项目经理。见[接口设置](install/README.zh-CN.md#接口)。
 
-收工前用 `fleet-memory` 写交接，分别记下运行是否结束、交付是否收到、审核是否通过。让下一位找到原件、决定理由和待决项；等下一轮真正开工，再记它接下了什么。
+审核者拿到任务书、作者交来的文件和同一份参考材料，打开文件，逐条核对事先约好的要求。哪一条没过，就指出文件的哪一处有问题、没达到哪条要求，并给出依据。作者改好后，审核者再查一遍。
+
+如果双方对该用哪条标准有分歧，留下各自的理由和当时看的材料，请任务书里负责验收、没有参与撰写的成员来定。如果超出这个岗位的权限，就按项目的审批流（`fleet/审批流.md`）找能拍板的岗位。把最后怎么定、为什么这样定写下来（`fleet/决定.md`），让受影响的岗位照着做。
+
+收工前，用 `fleet-memory` 给下一位写交接记录（`fleet/交接.md`）。这次运行结束了吗？作者交的文件收到了吗？审核通过了吗？逐项回答。下一位会先读项目说明（根目录 `AGENTS.md`）和这份交接记录，所以要写清文件在哪、为什么这样定、还有什么问题没定。如果只有一家厂商，照常交文件，在记录里注明还要请另一家检查。等下一位开始做，再记下接了哪项工作。
 
 ## 你能拿走什么
 
@@ -102,19 +106,19 @@ git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbo
 
 | 你要解决什么 | 技能 | 手册 |
 |---|---|---|
-| 从长期目标里挑出眼前要做的一个决定，定谁交付、谁验收、哪些事留给人 | [`fleet-setup`](skills/fleet-setup/SKILL.zh.md) | [第1章](handbook/zh/01-what-is-an-ai-fleet.md) |
-| 写清这个决定的依据、交付、验收和退回条件 | [`fleet-taskbook`](skills/fleet-taskbook/SKILL.zh.md) | [第2章](handbook/zh/02-write-and-review.md) |
-| 把工作派给作者，收原件，安排另一家厂商的模型独审 | [`fleet-dispatch`](skills/fleet-dispatch/SKILL.zh.md) | [第2章](handbook/zh/02-write-and-review.md) |
-| 让下一位凭项目卡、交接和决定继续工作，把反复遇到的问题留给复盘 | [`fleet-memory`](skills/fleet-memory/SKILL.zh.md) | [第3章](handbook/zh/03-memory.md) |
-| 从名册画出含人的组织图，用看板查进展，导出组织图和周报卡图片 | [`fleet-chart`](skills/fleet-chart/SKILL.zh.md) | [第1章](handbook/zh/01-what-is-an-ai-fleet.md) |
+| 按项目的目标和现有人手列出岗位表（`fleet/成员.md`），写清谁做什么、谁来验、哪些事由人定 | [`fleet-setup`](skills/fleet-setup/SKILL.zh.md) | [第1章](handbook/zh/01-what-is-an-ai-fleet.md) |
+| 写清做决定要看哪些材料、要交什么、怎么验、什么情况要改 | [`fleet-taskbook`](skills/fleet-taskbook/SKILL.zh.md) | [第2章](handbook/zh/02-write-and-review.md) |
+| 把工作派给作者，收回做好的文件，请另一家厂商的模型独立检查 | [`fleet-dispatch`](skills/fleet-dispatch/SKILL.zh.md) | [第2章](handbook/zh/02-write-and-review.md) |
+| 让下一位凭项目说明、交接记录和已做的决定接着做。记下反复遇到的问题，留给大家一起回顾 | [`fleet-memory`](skills/fleet-memory/SKILL.zh.md) | [第3章](handbook/zh/03-memory.md) |
+| 按岗位表画组织图，把人也画进去。用看板查进展，把组织图和周报卡存成图片 | [`fleet-chart`](skills/fleet-chart/SKILL.zh.md) | [第1章](handbook/zh/01-what-is-an-ai-fleet.md) |
 | 发布前，按自己的词表检查草稿，再由人核对命中项 | [`fleet-precheck`](skills/fleet-precheck/SKILL.zh.md) | [第4章](handbook/zh/04-decisions.md) |
-| 成员遇到分歧时，各自提出取舍依据，由项目经理汇总，按审批流定稿 | [`fleet-values`](skills/fleet-values/SKILL.zh.md) | [第5章](handbook/zh/05-values.md) |
-| 按约定定时值守、提醒，在授权内推进已定工作一轮并留下交接 | [`fleet-rounds`](skills/fleet-rounds/SKILL.zh.md)（试用） | [第3章](handbook/zh/03-memory.md) |
+| 成员有分歧时，各自说明怎样取舍、为什么。项目经理汇总意见，由审批流里负责这件事的岗位拍板 | [`fleet-values`](skills/fleet-values/SKILL.zh.md) | [第5章](handbook/zh/05-values.md) |
+| 按约定定时检查、提醒，在授权范围内把已定的工作推进一轮，写下下一位该从哪里接着做 | [`fleet-rounds`](skills/fleet-rounds/SKILL.zh.md)（试用） | [第3章](handbook/zh/03-memory.md) |
 | 接住新 issue 和评论，起草回复和改动，汇总后交给人逐条确认 | [`fleet-issues`](skills/fleet-issues/SKILL.zh.md)（试用） | [第4章](handbook/zh/04-decisions.md) |
 
 标“试用”的两个技能，我们还在自己的舰队里试用，做法会照实际用下来的结果改。
 
-还有[项目卡、岗位卡和协作模板](skills/fleet-setup/templates/zh/)和[常见问题](handbook/zh/faq.md)。技能采用 Agent Skills 格式。实际干活的，还是你手里的工具。
+还有[项目说明、岗位职责和分工协作的模板](skills/fleet-setup/templates/zh/)和[常见问题](handbook/zh/faq.md)。技能采用 Agent Skills 格式。实际干活的，还是你手里的工具。
 
 ## 五条主张
 
