@@ -108,7 +108,7 @@ Before stopping, use [`fleet-memory`](skills/fleet-memory/SKILL.md) to leave han
 
 The nine skills are instructions an AI member can follow. Choose one for the problem in front of you. The five handbook chapters explain the decisions behind them.
 
-The `fleet-chart` board is a web page showing who is waiting on whom and which tasks are blocked. The weekly card shows the week’s review results in one image, including how many tasks passed and how many issues reviewers flagged for correction.
+The `fleet-chart` board is a web page showing who is waiting on whom and which tasks are blocked. The weekly card shows the week’s review results in one image, including how many tasks passed and how many issues reviewers flagged for correction. Under “Rules on trial”, each rule has a Before line and an After line, each giving the number of tasks where the issue the rule targets came back, out of the number checked for that issue.
 
 | When you need to… | Skill | Handbook |
 |---|---|---|
