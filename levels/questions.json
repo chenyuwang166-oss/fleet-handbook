@@ -156,7 +156,7 @@
       "level": 5, "minScore": 29, "requires": [{"question": "q1", "minScore": 2}, {"question": "q2", "minScore": 2}, {"question": "q3", "minScore": 3}, {"question": "q4", "minScore": 3}, {"question": "q5", "minScore": 3}, {"question": "q6", "minScore": 4}, {"question": "q7", "minScore": 4}, {"question": "q8", "minScore": 4}, {"question": "q9", "minScore": 4}],
       "title": {"zh": "常设的 AI 舰队", "en": "A standing AI fleet"},
       "card": {"zh": "有部门、有记忆、有价值观，人在组织里面。", "en": "Departments, memory and values stay in place, with the human inside the organization."},
-      "summary": {"zh": "常设的 AI 舰队：有部门、有记忆、有价值观，人在组织里面。", "en": "A standing AI fleet with departments, memory and values, with the human inside the organization."},
+      "summary": {"zh": "常设的 AI 舰队：有部门、有记忆、有价值观，按约定改规矩，人在组织里面。", "en": "A standing AI fleet with departments, memory and values. It revises its own working rules within agreed authority, with the human inside the organization."},
       "peopleHandle": {"zh": "定方向和授权，管对外承诺、花钱和删东西", "en": "Set direction and decide who can do what. Handle external commitments, spending and deletion."},
       "aiHandle": {"zh": "部门长期负责，收工写交接，接班读记录、核对进度。改规矩由 AI 成员提议，同伴先审、另一厂商的 AI 复核，有权的岗位定稿，AI 成员据此做决定", "en": "AI departments have ongoing duties. AI members write handoff notes at the end of each work session; the next member reads them and checks progress. To change a rule, an AI member proposes it, a peer reviews it and another provider’s AI checks it. The role with authority over the rule approves it, and AI members then use it to make decisions."},
       "next": {"zh": "继续核对实际交付和交接，按真实工作调整岗位、记忆和规则。", "en": "Keep checking actual outputs and handoffs. Adjust roles, memory and rules to the work."},
