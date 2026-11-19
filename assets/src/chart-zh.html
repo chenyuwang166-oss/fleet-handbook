@@ -1,5 +1,10 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=1424"><title>岗位跟着活长出来，模型跨岗共用</title><style id="metask-vi">:root {
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 舰队组织图</title>
+<style id="metask-vi">:root {
   --brand-deep: #3b2673;
   --brand-primary: #8a4ed1;
   --brand-accent: #b35be8;
@@ -24,80 +29,108 @@
   --font-en: "Inter", "Noto Sans", "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
 }
-</style><style>
-*{box-sizing:border-box}html,body{margin:0;background:var(--panel)}
-body{font-family:var(--font-zh);color:var(--text);print-color-adjust:exact;-webkit-print-color-adjust:exact}
-.en{font-family:var(--font-en),var(--font-zh)}
-@page{size:1424px auto;margin:0}
-.canvas{position:relative;width:1424px;padding:48px 52px 30px;background:var(--canvas);overflow:hidden}
-h1{font-size:64px;line-height:1.22;letter-spacing:-.025em;color:var(--brand-deep);margin:0 64px 18px 0}
-.logo{position:absolute;right:52px;top:54px;width:42px;height:42px}
-.date{font-size:32px;line-height:1.4;color:var(--muted);font-family:var(--font-mono),var(--font-zh)}
-.fleet{position:relative;border:2px solid var(--line-strong);border-radius:24px;padding:30px 30px 32px;margin-top:28px;background:var(--panel)}
-.fleet-header{display:flex;align-items:baseline;justify-content:space-between;gap:24px;margin:0 8px 20px;font-size:38px;line-height:1.4}
-.fleet-header strong{font-size:42px;color:var(--brand-deep)}
-.en .fleet-header{flex-wrap:wrap;row-gap:6px}
-.legend{display:flex;flex-wrap:wrap;gap:10px 34px;margin:0 8px 32px;font-size:36px;line-height:1.4;color:var(--text-2)}
-.legend .ai-key{color:var(--brand-primary)}.legend .program-key{color:#858891}
-.org-content{position:relative;margin-left:40px;display:grid;gap:28px}
-.department{position:relative;border:1.5px solid var(--line-strong);border-radius:18px;background:var(--panel);padding:30px 32px}
-.department h2{font-size:58px;line-height:1.2;margin:0 0 14px;color:var(--brand-deep);letter-spacing:-.02em}
-.lead{font-size:42px;line-height:1.35;margin:0 0 10px;color:var(--brand-deep);font-weight:600}
-.count{font-size:44px;line-height:1.35;margin:0 0 24px;font-weight:650}
-.tags{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 30px}.tag{padding:8px 18px;background:var(--panel-3);border-radius:10px;font-size:36px;line-height:1.35;color:var(--text-2)}
-.dots{display:grid;grid-template-columns:repeat(13,32px);gap:18px;width:max-content;padding:6px}
-.dot{display:block;width:32px;height:32px;border-radius:50%;background:var(--brand-primary)}.dot.program{background:#858891}
-.dot.selected{outline:3px solid var(--brand-deep);outline-offset:4px}
-.model-details{position:relative;display:grid;grid-template-columns:354px 1fr;gap:32px;align-items:start}
-.model-details .dots{grid-template-columns:repeat(7,32px)}
-.example{position:relative;background:var(--panel-3);border-left:3px solid var(--brand-primary);border-radius:0 12px 12px 0;padding:24px 28px;font-size:36px;line-height:1.45}
-.example h3{font-size:40px;line-height:1.3;margin:0 0 18px;color:var(--brand-deep)}
-.example ul{list-style:none;padding:0;margin:0 0 12px}.example li{font-size:36px;line-height:1.4;margin:0 0 6px}
-.example .all{font-size:36px;margin:0 0 22px;color:var(--text-2)}.example p{font-size:36px;line-height:1.45;margin:0}
-.members{display:grid;grid-template-columns:1fr 1fr;gap:24px}
-.member{position:relative;min-height:194px;border:1.5px solid var(--line-strong);border-radius:16px;background:var(--panel);padding:24px 28px;display:flex;flex-direction:column;justify-content:center;gap:14px}
-.member strong{font-size:42px;line-height:1.25;color:var(--brand-deep)}.member span{font-size:36px;line-height:1.35;color:var(--text-2)}
-.person{background:var(--brand-soft);border-color:var(--brand-primary)}
-.other{font-size:32px;line-height:1.4;color:var(--muted);margin:0 0 0 4px}
-.fleet-links,.example-links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.band{margin-top:28px;border-radius:14px;background:var(--panel-3);padding:24px 28px;font-size:36px;line-height:1.45}
-.band b{display:block;font-size:40px;color:var(--brand-deep);margin-bottom:10px}
-.foot{font-size:30px;line-height:1.6;margin:26px 0 0;color:var(--text-2)}
-.source{margin-top:32px;border-top:1px solid var(--line);padding-top:16px;font-size:24px;line-height:1.5;color:var(--muted)}
-</style></head>
-<body><main class="canvas zh" aria-label="AI 舰队组织架构，截至2026年11月15日">
-<h1>岗位跟着活长出来，模型跨岗共用</h1><img class="logo" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDI4LjEuMCwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDYuMDAgQnVpbGQgMCkgIC0tPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IuWbvuWxgl8xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB4PSIwcHgiIHk9IjBweCIKCSB2aWV3Qm94PSIwIDAgODAwIDgwMCIgc3R5bGU9ImVuYWJsZS1iYWNrZ3JvdW5kOm5ldyAwIDAgODAwIDgwMDsiIHhtbDpzcGFjZT0icHJlc2VydmUiPgo8c3R5bGUgdHlwZT0idGV4dC9jc3MiPgoJLnN0MHtmaWxsOiM3MDNGQTg7c3Ryb2tlOiM3MDNGQTg7c3Ryb2tlLXdpZHRoOjMxLjE4MTE7c3Ryb2tlLW1pdGVybGltaXQ6MTA7fQo8L3N0eWxlPgo8cGF0aCBjbGFzcz0ic3QwIiBkPSJNMzk5LjU1LDQzMC44MmMtMS43NCwzLjgxLTMuMTYsNy4wOC00LjcsMTAuMjljLTcuMTEsMTQuOS0xMy44OCwyOS45Ny0yMS40NSw0NC42MgoJYy0xMi4yOSwyMy43Ny0yNC43OCw0Ny40Ny0zNy44Myw3MC44M2MtMTIuODksMjMuMDYtMjYuODksNDUuNDktNDIuMSw2Ny4xMmMtOS41NCwxMy41Ny0xOS40MiwyNi45MS0zMC40OCwzOS4zCgljLTEwLjUzLDExLjgtMjEuNTIsMjMuMTQtMzQuMzcsMzIuNTFjLTEwLjgzLDcuOS0yMi4zOSwxNC4yNi0zNS41MSwxNy40NWMtMTQuODEsMy42LTI5LjE3LDIuMzEtNDMuMjItMy42MQoJYy0xOC4xMy03LjY0LTMyLjYtMTkuOTEtNDQuOTItMzQuOTdjLTExLjk3LTE0LjYzLTIxLjUxLTMwLjc2LTI5LjgtNDcuN2MtNy45OS0xNi4zNC0xNC42OC0zMy4yLTIwLjA3LTUwLjUzCgljLTQuMDctMTMuMDctNy42My0yNi4zMi0xMC43Ni0zOS42NWMtMy4wNS0xMi45OS01LjY1LTI2LjEyLTcuNzQtMzkuMjljLTMuMDgtMTkuMzYtNS4xMy0zOC44Ni02LjM3LTU4LjQ1CgljLTEuNi0yNS4xNC0xLjYtNTAuMjctMC4yNS03NS40YzEuMTUtMjEuMzEsMy4xMy00Mi41Niw2LjUyLTYzLjY0YzMuNzgtMjMuNDgsOC45NS00Ni42NiwxNS45OS02OS4zOQoJYzcuMjgtMjMuNDksMTYuMTYtNDYuMzEsMjcuNjktNjguMDdjMTAuMjYtMTkuMzYsMjIuNjUtMzcuMTEsMzguOTMtNTEuOTRjMTMuMzctMTIuMTcsMjguNDYtMjEuMTYsNDYuNTUtMjQuMgoJYzE0LjI1LTIuNCwyNy45Ny0wLjQ5LDQxLjI4LDUuMjVjMTQuMjYsNi4xNCwyNi40NSwxNS4yMSwzNy43OCwyNS42YzIwLjUsMTguODIsMzcuMjgsNDAuNzQsNTIuOTMsNjMuNgoJYzE0LjA4LDIwLjU2LDI2Ljk1LDQxLjg4LDM5LjAyLDYzLjY3YzEwLjEyLDE4LjI2LDIwLjAyLDM2LjY0LDI5LjY0LDU1LjE2YzUuNjIsMTAuODEsMTAuNjIsMjEuOTYsMTUuNzIsMzMuMDQKCWM1LjcsMTIuMzgsMTEuMiwyNC44NSwxNi43OCwzNy4yOGMwLjI1LDAuNTYsMC41NSwxLjEsMS4wNCwyLjA5YzAuNTQtMC45NCwwLjkyLTEuNSwxLjItMi4xYzUuMDgtMTEuMDksOS44Ny0yMi4zMiwxNS4yNy0zMy4yNgoJYzEyLjU5LTI1LjQ3LDI0Ljk2LTUxLjA2LDM4LjM4LTc2LjA4YzExLjA5LTIwLjY2LDIzLjM2LTQwLjcsMzUuNDgtNjAuNzljMTAuNS0xNy40LDIyLjE5LTM0LjAzLDM0LjktNDkuOTEKCWMxMS45Ni0xNC45NSwyNC45Mi0yOC45NywzOS45OC00MC44N2MxMC4yOS04LjEzLDIxLjM2LTE1LjA4LDMzLjg3LTE5LjM3YzIwLjYzLTcuMDgsNDAuNjYtNS43Myw2MC4wMiw0LjQ5CgljMTUuOTEsOC40MSwyOC42NywyMC40OSwzOS44MiwzNC4zOWMxMy42MywxNi45OSwyMy45LDM2LjAxLDMyLjMyLDU1Ljk1YzUuOTYsMTQuMTIsMTAuOTYsMjguNjcsMTUuOTMsNDMuMTgKCWM1Ljg1LDE3LjA3LDkuNzUsMzQuNjgsMTMuMTUsNTIuMzhjMy44OCwyMC4xOCw2LjY3LDQwLjUzLDguMzUsNjEuMDJjMS44OSwyMy4xNSwyLjg0LDQ2LjMzLDIuMzcsNjkuNTUKCWMtMC40NywyMy4wNy0yLjAyLDQ2LjA2LTUuMDcsNjguOTVjLTMuNTEsMjYuMzctOC43Miw1Mi4zOS0xNS42OSw3OC4wNmMtNy43OCwyOC42My0xOC4wNyw1Ni4zMS0zMi4xMyw4Mi40OAoJYy05LjIsMTcuMTMtMTkuODYsMzMuMzItMzMuODYsNDcuMDJjLTExLjk1LDExLjctMjUuMjksMjEuMjgtNDEuNzEsMjUuN2MtMTguMTksNC45LTM1LjU3LDIuMTctNTIuMzMtNS45MQoJYy0xNS45NC03LjY4LTI5LjMtMTguODEtNDEuNzgtMzEuMTNjLTE5LjI2LTE5LjAxLTM1LjI5LTQwLjYtNTAuMjctNjMuMDJjLTEzLjU2LTIwLjI5LTI2LjQtNDEuMDMtMzcuODQtNjIuNTgKCWMtMTMuODgtMjYuMTYtMjcuNS01Mi40Ni00MC45Ny03OC44M2MtNi40Ni0xMi42NC0xMi4zMS0yNS41OS0xOC40NC0zOC4zOUM0MDAuNTYsNDMyLjI0LDQwMC4yMSw0MzEuODIsMzk5LjU1LDQzMC44MnoKCSBNNzUyLjE5LDM5My40NmMwLTUuNzUsMC4yNC0xMS41LTAuMDUtMTcuMjRjLTAuNTktMTEuNzYtMS4wNy0yMy41NS0yLjMxLTM1LjI1Yy0xLjk1LTE4LjM1LTQuMzctMzYuNjctOC41NC01NC42NgoJYy0zLTEyLjk4LTYuMTYtMjUuOTctMTAuMjQtMzguNjNjLTQuMTktMTMuMDEtOS4xNC0yNS44MS0xNC41My0zOC4zOGMtNy4wOC0xNi41Mi0xNS45OC0zMi4wNy0yNy4zMy00Ni4xMwoJYy05LjA5LTExLjI2LTE5LjIxLTIxLjMtMzEuODctMjguNThjLTE3LjIzLTkuOTItMzUuMi0xMi4wMi01NC4wOS01LjUzYy0xNC4wMSw0LjgxLTI1LjU1LDEzLjUyLTM2LjQ5LDIzLjE1CgljLTE2LjQzLDE0LjQ3LTI5Ljk3LDMxLjUxLTQyLjg5LDQ5LjA1Yy0xNC4zMSwxOS40NC0yNy4xOSwzOS44MS0zOS4zNiw2MC42NmMtMTcuNDUsMjkuOS0zMy4yMiw2MC42Ny00OC40MSw5MS43NQoJYy03LjQ3LDE1LjI4LTE0LjY5LDMwLjY4LTIxLjkzLDQ2LjA4Yy0wLjQ3LDEtMC40OCwyLjYxLTAuMDEsMy42MWM2LjI0LDEzLjI0LDEyLjUyLDI2LjQ3LDE4Ljk3LDM5LjYxCgljMTIuODQsMjYuMTUsMjYuNTQsNTEuODQsNDAuOTUsNzcuMTZjMTMuNDcsMjMuNjYsMjguMDUsNDYuNiw0My41OCw2OC45NWMxMS43MywxNi44OSwyNC4zNCwzMy4wNywzOC42Myw0Ny44OAoJYzEwLjY2LDExLjA0LDIyLjExLDIxLjE1LDM1LjY4LDI4LjU3YzIyLjUzLDEyLjMxLDQ0Ljk2LDEyLjM3LDY3LjE1LTAuODhjMTQuMDctOC40LDI0Ljk5LTIwLjE2LDM0LjMxLTMzLjQyCgljMTUuMTItMjEuNSwyNS40OS00NS4zNiwzNC4wMS03MC4wOGMxMC40LTMwLjE4LDE2Ljk5LTYxLjIyLDIwLjkyLTkyLjg2Qzc1MS40Myw0NDMuNDQsNzUyLjc0LDQxOC40OSw3NTIuMTksMzkzLjQ2eiBNNDcuOTQsNDExLjM4CgljMC43MywxMy40OCwwLjkyLDI3LjAyLDIuMzEsNDAuNDRjMS43NCwxNi43Niw0LjA5LDMzLjQ5LDYuODcsNTAuMTJjMy4yMSwxOS4yLDguMTYsMzguMDIsMTQuNDYsNTYuNDYKCWM2LjksMjAuMjEsMTUuMDMsMzkuODcsMjYuMTYsNTguMThjOC4wNSwxMy4yNCwxNi45OSwyNS43NSwyOC41NiwzNi4yM2M5LjExLDguMjUsMTkuMjYsMTQuNzUsMzAuOTYsMTguNTkKCWMxNy45NCw1Ljg5LDM1LjA1LDMuMzIsNTEuMjktNS43OWMxMi44Mi03LjE5LDIzLjc2LTE2LjgxLDM0LTI3LjI1YzE1Ljc1LTE2LjA1LDI5LjA1LTM0LjEsNDEuODItNTIuNDkKCWMxNC44Ni0yMS40LDI4Ljc3LTQzLjQ1LDQxLjYzLTY2LjEyYzkuMDYtMTUuOTgsMTguMjEtMzEuOTMsMjYuNTItNDguM2MxMS40Mi0yMi41MiwyMi4wNi00NS40NCwzMy4wNy02OC4xNwoJYzAuODEtMS42OCwwLjgyLTMuMTIsMC00Ljg1Yy03LjcxLTE2LjE5LTE1LjA3LTMyLjU1LTIzLjA1LTQ4LjZjLTEwLjI5LTIwLjY2LTIwLjg1LTQxLjItMzEuNjgtNjEuNTgKCWMtMTIuMTYtMjIuODgtMjUuNjItNDQuOTktNDAuMTQtNjYuNDZjLTEzLjUzLTIwLTI3Ljc4LTM5LjQyLTQ0LjM4LTU3LjAxYy0xMS4xOS0xMS44Ny0yMy4zOS0yMi40OC0zNy43OC0zMC4zNgoJYy05LjA0LTQuOTUtMTguNTctOC4yNC0yOS04Ljc5Yy0xNS4zMS0wLjgtMjguNzgsNC4wOC00MS4yMywxMi41OWMtMTEuODgsOC4xMy0yMS43MSwxOC4zLTMwLjI4LDI5Ljc2CglDOTUuMjEsMTg1LjEzLDg1LjYsMjA0LDc3LjkxLDIyMy45MWMtOC44MSwyMi44MS0xNS40NCw0Ni4yNC0yMC4xMiw3MC4yNGMtMy41OCwxOC4zNC02LjE1LDM2LjgxLTcuNzEsNTUuNDIKCUM0OC4zNiwzNzAuMTMsNDcuNzUsMzkwLjczLDQ3Ljk0LDQxMS4zOHoiLz4KPC9zdmc+Cg==" alt=""><div class="date">截至 2026-11-15</div>
-<section class="fleet"><svg class="fleet-links" aria-hidden="true"></svg>
-<div class="fleet-header"><strong>AI 舰队</strong><span>74 个岗位，其中 21 个是程序</span></div>
-<div class="legend"><span><span class="ai-key">●</span> AI 担任的岗位</span><span><span class="program-key">●</span> 程序担任的岗位</span></div>
-<div class="org-content">
-<div class="members"><div class="member card person"><strong>人是其中一位成员</strong><span>管目标和边界</span></div><div class="member card advisor"><strong>组织与文化参谋</strong><span>参谋岗 · 不派活、不设关卡</span></div></div>
-<section class="department card model"><h2>模型研发 BU</h2><p class="lead">由 AI 项目经理负责</p><p class="count">49 个岗位，其中 14 个是程序</p>
-<div class="tags"><span class="tag">训练线</span><span class="tag">论文线</span></div>
-<div class="model-details"><svg class="example-links" aria-hidden="true"></svg><div class="dots" aria-hidden="true"><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai selected anchor"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i></div>
-<aside class="example card"><h3>例：调度值班（一个岗）</h3><ul><li>盯作业</li><li>定时巡查</li><li>磁盘看门狗</li><li>唤醒项目经理</li></ul><p>由来：模型研发的 AI 项目经理总被盯作业、查状态打断，自己提出设一个值班岗，主要交给程序；人同意了。</p></aside></div></section>
-<section class="department card quality"><h2>评测与质量线</h2><p class="lead">由 AI 项目经理负责</p><p class="count">4 个岗位</p><div class="dots" aria-hidden="true"><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i></div></section>
-<section class="department card media"><h2>媒体线</h2><p class="lead">由 AI 项目经理负责</p><p class="count">13 个岗位，其中 3 个是程序</p>
-<div class="tags"><span class="tag">活动分享</span><span class="tag">开源专项</span><span class="tag">内容矩阵</span></div><div class="dots" aria-hidden="true"><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot ai"></i><i class="dot program"></i><i class="dot program"></i><i class="dot program"></i></div></section>
-<div class="other">参谋和其他工作线（不展开）：8 个岗位，其中 4 个是程序</div>
-</div></section>
-<div class="band"><b>共用的模型</b><span>先后来自六家厂商，派进岗位，不构成组织单元</span></div>
-<div class="foot">先有活，后有岗：AI 提议设岗，按审批表定。岗位不共用，模型共用；程序也是成员</div><div class="source">AI 舰队手册 · 元任务实验室（MeTask AI Lab）</div>
-</main>
-<script>
-function drawConnections(){
- const fleet=document.querySelector('.fleet'), f=fleet.getBoundingClientRect();
- const human=document.querySelector('.person').getBoundingClientRect();
- const startX=human.left-f.left, startY=human.top+human.height/2-f.top;
- document.querySelector('.fleet-links').innerHTML=Array.from(document.querySelectorAll('.department')).map((e,i)=>{
-  const r=e.getBoundingClientRect(), y=r.top+r.height/2-f.top, x=r.left-f.left, rail=20+i*12;
-  return `<path d="M${startX} ${startY+i*6}H${rail}V${y}H${x}" fill="none" stroke="#b9bbc2" stroke-width="2"/>`;
- }).join('');
- const details=document.querySelector('.model-details'), d=details.getBoundingClientRect();
- const dot=document.querySelector('.anchor').getBoundingClientRect(), example=document.querySelector('.example').getBoundingClientRect();
- const y=dot.top+dot.height/2-d.top;
- document.querySelector('.example-links').innerHTML=`<path d="M${dot.right-d.left+5} ${y}H${example.left-d.left}" fill="none" stroke="#b9bbc2" stroke-width="2"/>`;
+</style>
+<style>
+@font-face {
+  font-family: 'Fleet SC';
+  src: local('Noto Sans SC'), url('file:///C:/Windows/Fonts/NotoSansSC-VF.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 100 900;
 }
-document.fonts.ready.then(drawConnections);window.addEventListener('load',drawConnections);window.addEventListener('resize',drawConnections);
-</script>
-</body></html>
+@font-face {
+  font-family: 'Fleet Sans';
+  src: local('Noto Sans'), url('file:///C:/Windows/Fonts/NotoSans-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'Fleet Sans';
+  src: local('Noto Sans Bold'), url('file:///C:/Windows/Fonts/NotoSans-Bold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+}
+* { box-sizing: border-box; }
+html, body, h1, h2, p, figure { margin: 0; }
+body {
+  font-family: 'Fleet Sans', 'Fleet SC', var(--font-zh);
+  font-synthesis: none;
+  background: var(--panel);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+:lang(en) body { font-family: 'Fleet Sans', 'Fleet SC', var(--font-en); }
+#chart { width: min(800px, 100%); container-type: inline-size; color: var(--panel); background: var(--brand-deep); }
+/* 1cqw is 8px on the full-width chart. */
+.map { position: relative; height: 50.375cqw; }
+.wheel { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wheel circle { fill: var(--brand-primary); fill-opacity: 0.18; stroke: var(--brand-primary); stroke-width: 6; }
+.wheel path { fill: none; stroke: var(--brand-accent); stroke-width: 3; }
+.nameplate, .node { position: absolute; text-align: center; }
+.nameplate {
+  left: 35.75cqw;
+  right: 35.75cqw;
+  top: 30cqw;
+  transform: translateY(-50%);
+}
+h1 { font-size: 5.375cqw; line-height: 1.2; font-weight: 700; }
+h2 { font-size: 4.125cqw; line-height: 1.18; font-weight: 700; }
+.node p, .members p {
+  margin-top: 0.875cqw;
+  color: var(--brand-soft);
+  font-size: 3.25cqw;
+  line-height: 1.38;
+  font-weight: 400;
+}
+.north { top: 2.5cqw; left: 18cqw; right: 18cqw; }
+.west, .east { top: 30cqw; width: 29cqw; transform: translateY(-50%); }
+.west { left: 2.375cqw; }
+.east { right: 2.375cqw; }
+.members {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3.5cqw;
+  padding: 1cqw 4.5cqw 3.625cqw;
+  text-align: center;
+}
+.members p { margin: 1.25cqw auto 0; text-wrap: pretty; }
+.phrase { white-space: nowrap; }
+.resources {
+  display: grid;
+  grid-template-columns: 24cqw 1fr;
+  gap: 3.25cqw;
+  align-items: start;
+  padding: 3.125cqw 4.5cqw 3.5cqw;
+  color: var(--text);
+  background: var(--brand-soft);
+}
+.resources h2 { color: var(--brand-deep); font-size: 3.75cqw; line-height: 1.24; }
+.resources p { font-size: 3.375cqw; line-height: 1.43; text-wrap: pretty; }
+:lang(en) .node h2 { font-size: 3.875cqw; }
+:lang(en) .members h2 { font-size: 3.75cqw; }
+:lang(en) .node p, :lang(en) .members p { font-size: 3.125cqw; }
+:lang(en) .resources h2 { font-size: 3.625cqw; }
+:lang(en) .resources p { font-size: 3.25cqw; }
+</style>
+</head>
+<body>
+<main id="chart" class="canvas" aria-label="AI 舰队组织图">
+  <figure class="map">
+    <svg class="wheel" aria-hidden="true" viewBox="0 0 800 403">
+      <circle cx="400" cy="240" r="123"/>
+      <path d="M400 117 V102 M277 240 H255 M523 240 H545 M313 327 L238 397 M487 327 L562 397"/>
+    </svg>
+    <header class="nameplate">
+      <h1>AI 舰队</h1>
+    </header>
+    <section class="node north"><h2>模型研发</h2><p>AI 项目经理负责</p></section>
+    <section class="node west"><h2>评测与质量</h2><p>AI 项目经理负责</p></section>
+    <section class="node east"><h2>媒体</h2><p>AI 项目经理负责</p></section>
+  </figure>
+  <div class="members">
+    <section><h2>人也是成员</h2><p><span class="phrase">定方向，</span><wbr><span class="phrase">也管对外承诺、</span><wbr><span class="phrase">花钱和删东西。</span></p></section>
+    <aside><h2>组织与文化参谋</h2><p>给建议，不派活。</p></aside>
+  </div>
+  <section class="resources"><h2>跨岗共用</h2><p><span class="phrase">AI 成员背后是六家厂商的模型、</span><wbr><span class="phrase">五种 harness。</span></p></section>
+</main>
+</body>
+</html>

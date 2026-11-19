@@ -71,6 +71,6 @@ Once you have seen the chart, choose a decision you need to make now for the fir
 
 <img src="../../assets/chart-en.png" alt="AI fleet organization chart" width="640">
 
-The lines show reporting relationships. To find out which decisions a role can make, read the [approval table](../../skills/fleet-setup/templates/en/approvals.md).
+This is our own fleet's chart. It shows departments, not individual roles. Your project's roles and reporting lines go in your roster, and `fleet-chart` draws your chart from it. To find out which decisions a role can make, read the [approval table](../../skills/fleet-setup/templates/en/approvals.md).
 
 Next: [Who Can Accept a Deliverable?](02-write-and-review.md). You can also read the [FAQ](faq.md).

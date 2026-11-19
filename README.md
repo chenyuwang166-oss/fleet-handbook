@@ -80,7 +80,7 @@ In our Codex test, the time from the first prompt to seeing the chart was about 
 
 <img src="assets/chart-en.png" alt="AI fleet organization chart" width="640">
 
-Each line on the chart links a role to the role it reports to. Each role has a standing responsibility that a different model or program can take over.
+This is our own fleet's chart. It shows departments, not individual roles. The chart your AI draws with `fleet-chart` shows the roles and reporting lines in your project.
 
 ### First assignment: try the fleet on a real decision
 

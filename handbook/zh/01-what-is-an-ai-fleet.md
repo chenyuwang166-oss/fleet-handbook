@@ -71,6 +71,6 @@ AI 舰队组织的自治：各岗位在授权内自己分工、互审，也能�
 
 <img src="../../assets/chart-zh.png" alt="AI 舰队组织图" width="640">
 
-图上的线是汇报关系。要查某个岗位能定哪类事，读[审批流](../../skills/fleet-setup/templates/zh/审批流.md)。
+这是我们自己这支舰队的组织图，只画到部门；岗位和汇报关系写在你自己的名册里，`fleet-chart` 照它画你项目的图。要查某个岗位能定哪类事，读[审批流](../../skills/fleet-setup/templates/zh/审批流.md)。
 
 下一章：[谁能验收一项交付](02-write-and-review.md)。也可以先看[常见问题](faq.md)。

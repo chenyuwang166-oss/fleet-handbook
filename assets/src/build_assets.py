@@ -1,13 +1,15 @@
 """Build local HTML artwork and render it without network access.
 
 Usage: python assets/src/build_assets.py [--render] [--charts-only]
-The first-day chart is a public adaptation of the provided source chart.
+The bilingual organization chart shows the fleet, its three departments,
+its human member and adviser, and the resources shared across roles.
 """
 from __future__ import annotations
 
 import argparse
 import html
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -223,60 +225,65 @@ def values(lang: str) -> str:
     return page(lang, title, intro, body, 1350 if zh else 1560)
 
 
-CHART_TRANSLATIONS = [
-    ('AI 舰队手册 · 元任务实验室（MeTask AI Lab）', 'AI Fleet Handbook · MeTask AI Lab'),
-    ('AI 舰队组织架构，截至2026年11月15日', 'AI Fleet organization, as of 2026-11-15'),
-    ('岗位跟着活长出来，模型跨岗共用', 'Work defines roles. Models are shared.'),
-    ('截至 2026-11-15', 'As of 2026-11-15'),
-    ('74 个岗位，其中 21 个是程序', '74 roles · 21 run by programs'),
-    ('49 个岗位，其中 14 个是程序', '49 roles · 14 run by programs'),
-    ('4 个岗位', '4 roles'),
-    ('13 个岗位，其中 3 个是程序', '13 roles · 3 run by programs'),
-    ('AI 担任的岗位', 'Role held by AI'),
-    ('程序担任的岗位', 'Role held by a program'),
-    ('人是其中一位成员', 'The human'),
-    ('管目标和边界', 'Goals and boundaries'),
-    ('组织与文化参谋', 'Organization &amp; culture'),
-    ('参谋岗 · 不派活、不设关卡', 'Advisory · No dispatch or gates'),
-    ('由 AI 项目经理负责', 'Led by an AI project manager'),
-    ('由来：模型研发的 AI 项目经理总被盯作业、查状态打断，自己提出设一个值班岗，主要交给程序；人同意了。', 'How it started: the model R&amp;D project manager kept being interrupted by job monitoring and status checks. It proposed a duty role, mostly run by programs, and the human agreed.'),
-    ('模型研发 BU', 'Model R&amp;D BU'),
-    ('评测与质量线', 'Evaluation and Quality'),
-    ('媒体线', 'Media'),
-    ('训练线', 'Training'),
-    ('论文线', 'Papers'),
-    ('活动分享', 'Talks and events'),
-    ('开源专项', 'Open source'),
-    ('内容矩阵', 'Content channels'),
-    ('例：调度值班（一个岗）', 'Example: Dispatch and watch (one&nbsp;role)'),
-    ('盯作业', 'Job monitoring'),
-    ('定时巡查', 'Scheduled checks'),
-    ('磁盘看门狗', 'Disk watch'),
-    ('唤醒项目经理', 'Wakes the manager'),
-    ('参谋和其他工作线（不展开）：8 个岗位，其中 4 个是程序', 'Advisory and other work lines (not expanded): 8 roles · 4 run by programs'),
-    ('共用的模型', 'Shared models'),
-    ('先后来自六家厂商，派进岗位，不构成组织单元', 'From six providers over time; assigned to roles; not organizational units.'),
-    ('先有活，后有岗：AI 提议设岗，按审批表定。岗位不共用，模型共用；程序也是成员', 'Work comes first, then roles: AI members propose roles. The approval table names who decides. Roles are not shared; models are. Programs are members too.'),
-    ('<strong>AI 舰队</strong>', '<strong>AI Fleet · The human is one of the members</strong>'),
-    ('AI 舰队', 'AI Fleet'),
-]
-
-
 def build(charts_only: bool = False) -> None:
-    zh = (SRC / 'chart-zh.html').read_text(encoding='utf-8')
-    zh = re.sub(r'<style id="metask-vi">.*?</style>', lambda _: '<style id="metask-vi">' + VI_CSS + '</style>', zh, flags=re.S)
-    (SRC / 'chart-zh.html').write_text(zh, encoding='utf-8')
-    en = zh.replace('lang="zh-CN"', 'lang="en"').replace('class="canvas zh"', 'class="canvas en"')
-    for source, target in CHART_TRANSLATIONS:
-        en = en.replace(source, target)
-    # English labels need more width per word; positions and edges stay fixed.
-    en = en.replace('</style>', '.en h1{font-size:64px;letter-spacing:-.025em}.en .department h2{font-size:58px}.en .lead{font-size:42px}.en .count{font-size:44px}.en .tag{font-size:36px}.en .example,.en .example p,.en .example li,.en .example .all{font-size:36px}.en .example h3{font-size:40px}.en .member strong{font-size:42px}.en .member span{font-size:36px}.en .band{font-size:36px}.en .foot{font-size:30px}</style>')
-    (SRC / 'chart-en.html').write_text(en, encoding='utf-8')
+    for lang in ('zh', 'en'):
+        path = SRC / f'chart-{lang}.html'
+        chart = path.read_text(encoding='utf-8')
+        updated, count = re.subn(
+            r'(<style id="metask-vi">).*?(</style>)',
+            lambda match: match[1] + VI_CSS + match[2], chart, flags=re.S,
+        )
+        if count != 1:
+            raise ValueError(f'{path.name}: expected one metask-vi style block, found {count}')
+        if updated != chart:
+            with path.open('w', encoding='utf-8', newline='\r\n') as output:
+                output.write(updated)
     if charts_only:
         return
     for name, maker in [('review', review), ('memory', memory), ('decisions', decisions), ('values', values)]:
         for lang in ('zh', 'en'):
             (SRC / f'{name}-{lang}.html').write_text(maker(lang), encoding='utf-8')
+
+
+def chart_font_issues(tab) -> list[str]:
+    allowed = {'Noto Sans SC', 'Noto Sans', 'Consolas'}
+    selector = '#chart, #chart *'
+    owners = tab.eval_on_selector_all(selector, '''elements => {
+        const owners = [], range = document.createRange();
+        for (const [index, element] of elements.entries()) {
+            if (!element.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
+            const texts = [];
+            for (const node of element.childNodes) {
+                if (node.nodeType !== Node.TEXT_NODE || !node.data.trim()) continue;
+                range.selectNodeContents(node);
+                if (Array.from(range.getClientRects()).some(r => r.width > 0 && r.height > 0)) {
+                    texts.push(node.data.trim());
+                }
+            }
+            if (texts.length) owners.push({index, texts});
+        }
+        return owners;
+    }''')
+    if not owners:
+        return ['no visible chart text found']
+    session = tab.context.new_cdp_session(tab)
+    try:
+        session.send('DOM.enable')
+        session.send('CSS.enable')
+        root = session.send('DOM.getDocument')['root']['nodeId']
+        ids = session.send('DOM.querySelectorAll', {'nodeId': root, 'selector': selector})['nodeIds']
+        issues = []
+        for owner in owners:
+            # The protocol reports the fonts for an element's child text nodes together.
+            fonts = session.send('CSS.getPlatformFontsForNode', {'nodeId': ids[owner['index']]})['fonts']
+            if fonts and all(font['familyName'] in allowed for font in fonts):
+                continue
+            texts = ' / '.join(repr(text) for text in owner['texts'])
+            names = ', '.join(f"{f['familyName']} ({f['postScriptName']})" for f in fonts)
+            issues.append(f'{texts}: {names or "no rendered font reported"}')
+        return issues
+    finally:
+        session.detach()
 
 
 def render(charts_only: bool = False) -> None:
@@ -293,61 +300,101 @@ def render(charts_only: bool = False) -> None:
         for source in sorted(SRC.glob('chart-*.html' if charts_only else '*-??.html')):
             tab.goto(source.as_uri(), wait_until='load', timeout=30000)
             tab.evaluate('document.fonts.ready')
+            is_chart = source.name.startswith('chart-')
+            if is_chart:
+                font_issues = chart_font_issues(tab)
+                for issue in font_issues:
+                    print(f'{source.name}: {issue}')
+                failed = failed or bool(font_issues)
             canvas = tab.locator('.canvas')
             target = ASSETS / source.with_suffix('.png').name
-            canvas.screenshot(path=str(target), animations='disabled')
-            bounds = tab.evaluate('''() => {const c=document.querySelector('.canvas').getBoundingClientRect();return Array.from(document.querySelectorAll('.canvas *')).filter(e=>(e.getBoundingClientRect().bottom>c.bottom+1 || e.getBoundingClientRect().right>c.right+1 || e.getBoundingClientRect().left<c.left-1 || e.getBoundingClientRect().top<c.top-1)).map(e=>e.tagName+': '+e.textContent.slice(0,60))}''')
-            overflow = tab.evaluate('''() => Array.from(document.querySelectorAll('.node,.panel,.band,.card,td')).filter(e=>e.scrollHeight>e.clientHeight+1 || e.scrollWidth>e.clientWidth+1).map(e=>e.textContent.slice(0,60))''')
-            # Absolute footers need their own collision check, beyond scroll bounds.
-            footer_gap = tab.evaluate('''() => {
-                const c = document.querySelector('.canvas'), source = c.querySelector('.source');
-                const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
-                let n, bottom = 0;
-                while (n = walk.nextNode()) {
-                    if (!n.textContent.trim() || n.parentElement.closest('.source')) continue;
-                    const r = document.createRange(); r.selectNodeContents(n);
-                    bottom = Math.max(bottom, r.getBoundingClientRect().bottom);
-                }
-                return Math.round((source.getBoundingClientRect().top - bottom)*10)/10;
+            png = canvas.screenshot(path=str(target), animations='disabled')
+            width, height = struct.unpack_from('>II', png, 16)
+            bounds = canvas.evaluate('''canvas => {
+                const frame = canvas.getBoundingClientRect();
+                return Array.from(canvas.querySelectorAll('*')).filter(element => {
+                    const rect = element.getBoundingClientRect();
+                    return rect.left < frame.left - 1 || rect.right > frame.right + 1 ||
+                           rect.top < frame.top - 1 || rect.bottom > frame.bottom + 1;
+                }).map(element => element.tagName + ': ' + element.textContent.trim().slice(0, 60));
             }''')
-            if footer_gap < 24:
-                overflow.append(f'source footer gap {footer_gap}px < 24px')
-            if source.name.startswith('chart-'):
-                font_check = tab.evaluate(r'''() => {
-                    const c = document.querySelector('.canvas');
-                    const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
-                    const entries = []; let n;
-                    while (n = walk.nextNode()) {
-                        const e = n.parentElement, text = n.textContent.trim().replace(/\s+/g, ' ');
-                        if (!text || e.closest('.foot,.source,style,script')) continue;
-                        const style = getComputedStyle(e);
-                        if (style.display === 'none' || style.visibility === 'hidden') continue;
-                        const range = document.createRange(); range.selectNodeContents(n);
-                        if (!Array.from(range.getClientRects()).some(r => r.width > 0 && r.height > 0)) continue;
-                        const group = e.closest('h1') ? 'title' : e.closest('.department h2') ? 'department-name' : e.closest('.department') ? 'department-text' : 'other';
-                        const required = {'title':56,'department-name':48,'department-text':36,'other':28}[group];
-                        entries.push({size:parseFloat(style.fontSize),required,group,text:text.slice(0,100)});
+            containers = ('.canvas, .map, .node, .nameplate, .members, .members > *, .resources, .resources > *'
+                          if is_chart else '.node, .panel, .band, .card, td')
+            overflow = tab.evaluate('''({containers, isChart}) => {
+                return Array.from(document.querySelectorAll(containers)).filter(e => {
+                    // Auto-height labels can have glyphs taller than their line boxes.
+                    const checkHeight = !isChart || e.matches('.canvas, .map') ||
+                                        getComputedStyle(e).overflowY !== 'visible';
+                    return e.scrollWidth > e.clientWidth + 1 ||
+                           (checkHeight && e.scrollHeight > e.clientHeight + 1);
+                }).map(e => e.tagName + '.' + e.className + ': ' + e.textContent.trim().slice(0, 60));
+            }''', {'containers': containers, 'isChart': is_chart})
+
+            # Measure the clearance from the last body text to the following band.
+            footer_selector = '.resources' if is_chart else '.source'
+            gap = canvas.evaluate('''(canvas, selector) => {
+                const footer = canvas.querySelector(selector);
+                if (!footer) throw new Error('Missing ' + selector);
+                const walk = document.createTreeWalker(canvas, NodeFilter.SHOW_TEXT);
+                let node, bottom = canvas.getBoundingClientRect().top;
+                while (node = walk.nextNode()) {
+                    if (!node.textContent.trim() || footer.contains(node)) continue;
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    bottom = Math.max(bottom, range.getBoundingClientRect().bottom);
+                }
+                return footer.getBoundingClientRect().top - bottom;
+            }''', footer_selector)
+            if gap < 24:
+                overflow.append(f'text gap before {footer_selector}: {gap:.1f}px < 24px')
+
+            if is_chart:
+                font_check = canvas.evaluate('''canvas => {
+                    const zh = document.documentElement.lang === 'zh-CN';
+                    const bodyMin = zh ? 26 : 25;
+                    const limits = {
+                        '.nameplate h1': 43,
+                        '.node h2': zh ? 33 : 31, '.node p': bodyMin,
+                        '.members h2': zh ? 33 : 30, '.members p': bodyMin,
+                        '.resources h2': zh ? 30 : 29, '.resources p': zh ? 27 : 26,
+                    };
+                    const groups = Object.keys(limits);
+                    const minima = {}, violations = [];
+                    const walk = document.createTreeWalker(canvas, NodeFilter.SHOW_TEXT);
+                    let node;
+                    while (node = walk.nextNode()) {
+                        const text = node.textContent.trim(), parent = node.parentElement;
+                        if (!text || parent.closest('style,script')) continue;
+                        const style = getComputedStyle(parent);
+                        if (style.visibility !== 'visible') continue;
+                        const range = document.createRange();
+                        range.selectNodeContents(node);
+                        if (!Array.from(range.getClientRects()).some(r => r.width && r.height)) continue;
+                        const group = groups.find(selector => parent.closest(selector)) || 'other';
+                        const size = parseFloat(style.fontSize), required = limits[group] ?? bodyMin;
+                        minima[group] = Math.min(minima[group] ?? Infinity, size);
+                        if (size < required) violations.push({group, text, size, required});
                     }
-                    const minimum = entries.reduce((a,b) => !a || b.size < a.size ? b : a, null);
-                    const groups = Object.fromEntries(['title','department-name','department-text','other'].map(g => [g,Math.min(...entries.filter(e => e.group===g).map(e => e.size))]));
-                    const violations = entries.filter(e => e.size < e.required);
-                    for (const group of Object.keys(groups)) if (!Number.isFinite(groups[group])) violations.push({group,text:'missing required text group'});
-                    return {minimum,groups,violations};
+                    for (const group of groups) {
+                        if (!(group in minima)) violations.push({group, text: 'missing visible text'});
+                    }
+                    return {minima, violations};
                 }''')
-                print(f'{target.name}: source-footer-gap={footer_gap}px; font-check={font_check}')
+                print(f'{target.name}: resources-gap={gap:.1f}px; font-size-check={font_check}')
                 failed = failed or bool(font_check['violations'])
             failed = failed or bool(bounds or overflow)
-            print(f'{target.name}: {target.stat().st_size} bytes; out-of-canvas={bounds}; text-overflow={overflow}')
+            print(f'{target.name}: {width}x{height}px, {len(png)} bytes; '
+                  f'out-of-canvas={bounds}; text-overflow={overflow}')
         context.close()
         browser.close()
         if failed:
-            raise SystemExit('Artwork overflow detected')
+            raise SystemExit('Artwork validation failed')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--render', action='store_true')
-    parser.add_argument('--charts-only', action='store_true', help='Build and render only the first-day organization charts')
+    parser.add_argument('--charts-only', action='store_true', help='Limit the build and optional render to the organization charts')
     args = parser.parse_args()
     build(charts_only=args.charts_only)
     if args.render:

@@ -10,7 +10,7 @@
 
 JevBench 是公开的决策模型评测榜，测的是有明确类型的决定：系统拿到应用当前的状态和一组限定好的判断标准，交回结构化的答案，在支持的情况下还给出概率。开源权重和 API 模型分开排，成本和延迟都在上限内的系统才进能力分排名。
 
-这支舰队各部门的项目经理是 AI；成员背后是六家厂商的模型、五种 harness。
+这支舰队各部门的项目经理是 AI；AI 成员背后是六家厂商的模型、五种 harness。
 
 **长出来的组织，胜过画出来的工作流。**
 
@@ -78,7 +78,7 @@ git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbo
 
 <img src="assets/chart-zh.png" alt="AI 舰队组织图" width="640">
 
-一个点是一项有长期职责的岗位，线是汇报关系。承接岗位的模型或程序可以换。哪类事由谁定，见[审批流](skills/fleet-setup/templates/zh/审批流.md)。
+这是我们自己这支舰队的组织图，只画到部门。你的 AI 用 `fleet-chart` 画的是你项目里的岗位和汇报关系。哪类事由谁定，见[审批流](skills/fleet-setup/templates/zh/审批流.md)。
 
 ### 第一单：拿一件要拍板的事来试
 
