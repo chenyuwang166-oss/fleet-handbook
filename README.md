@@ -157,7 +157,7 @@ The #2 is its place in the Capability Score ranking on the JevBench [open-weight
 **MeTask AI Lab** builds Agent infrastructure (the underlying tools and services that let AI carry out tasks): helping AI carry tasks through to delivery, with explicit permissions and human confirmation.
 
 - **metacodes:** An open-source Agent runtime framework. <https://github.com/metask-ai/metacodes>
-- **MetaCode:** A coding and development tool. In our tests, we called the second provider's model through it. <https://www.metask-ai.com>
+- **MetaCode:** A coding and development tool. In our tests, we called another provider's model through it. <https://www.metask-ai.com>
 - **MetaDecision:** The structured decision model mentioned above. As of November 19, 2026, its 31B version ranks second by Capability Score among open-weights systems on JevBench. [Model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [Service package (GitHub)](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)
 - **AI Fleet Handbook:** This fleet's own way of organizing its work. This repository is the handbook.
 
