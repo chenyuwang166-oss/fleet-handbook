@@ -45,6 +45,10 @@ Programs can be members too. Programs perform checks with explicit rules. Author
 
 These five levels describe working practices. Judge them by what you have already done: check the division of work, review and continuity separately. Installing a skill is a start; use it on real work.
 
+In the [nine-question self-check](../../levels/index.html), each result has two columns showing how work is usually shared at that level. Read “What people still handle” and “What AI handles on its own” alongside the description of self-governance below.
+
+In a self-governing AI fleet, roles divide the work, review each other’s results and revise their own working rules within agreed authority. People are members of the organization: they set direction and handle external commitments, spending and deletion.
+
 | Level | Current practice | What to add next |
 |---|---|---|
 | L1: Working with one AI | The human gives instructions round by round and decides the next step | Use [`fleet-taskbook`](../../skills/fleet-taskbook/SKILL.md) to define a task's goal, boundaries and deliverables, then distinguish execution from checking |

@@ -30,6 +30,10 @@ CARD_TRAITS = {
     "zh": ["", "", "按角色分工", "按流程接力", "写审分开"],
     "en": ["", "", "Defined roles", "Workflow handoffs", "Separate writing and review"]
 }
+RESPONSIBILITY_HEADINGS = {
+    "zh": ["人还管什么", "AI 自己管什么"],
+    "en": ["What people still handle", "What AI handles on its own"]
+}
 
 
 def answers_for(level):
@@ -121,6 +125,12 @@ def main():
                     assert page.locator("#result-level").inner_text() == f"L{level}"
                     result_level = DATA["levels"][level - 1]
                     assert page.locator("#result-summary").inner_text() == result_level["summary"][lang]
+                    columns = page.locator("dl.responsibilities > div")
+                    assert columns.locator("dt").all_inner_texts() == RESPONSIBILITY_HEADINGS[lang]
+                    assert columns.nth(0).locator("dd").inner_text() == result_level["peopleHandle"][lang]
+                    assert columns.nth(1).locator("dd").inner_text() == result_level["aiHandle"][lang]
+                    people, ai = [column.bounding_box() for column in columns.all()]
+                    assert people and ai and people["y"] + people["height"] <= ai["y"]
                     lab = "元任务实验室 MeTask AI Lab" if lang == "zh" else "MeTask AI Lab"
                     assert page.locator('.footer [data-i18n="lab"]').inner_text() == lab
                     assert page.locator('.footer [data-i18n="tag"]').count() == 0
@@ -215,6 +225,9 @@ def main():
                     if level == 5 and lang == "en":
                         page.locator("#portrait").click()
                         page.set_viewport_size({"width": 1280, "height": 900})
+                        people, ai = [column.bounding_box() for column in columns.all()]
+                        assert people and ai and people["x"] + people["width"] <= ai["x"]
+                        assert people["y"] == ai["y"]
                         page.screenshot(path=str(OUT / "desktop-result-en.png"), full_page=True)
                 for href in page.locator("#skill-links a").evaluate_all("els=>els.map(e=>e.getAttribute('href'))"):
                     assert (ROOT / href).resolve().is_file(), href
@@ -238,6 +251,7 @@ def main():
               "traits_by_level": CARD_TRAITS,
               "offline": True, "remote_requests": len(remote), "browser_errors": errors,
               "checks": ["keyboard", "in-flight language switch", "result language switch",
+                         "localized responsibilities", "stacked mobile and side-by-side desktop responsibilities",
                          "mobile overflow", "all card text bounds", "actual PNG downloads",
                          "answer-derived traits", "summary trait deduplication", "empty trait rows omitted",
                          "hashtags removed", "bilingual card statement", "skill links", "localized chapter links", "localized skill links",

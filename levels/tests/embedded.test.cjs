@@ -17,7 +17,15 @@ function script(html, id) {
 test('offline HTML embeds exactly the question data and tested scoring source', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
-  assert.deepEqual(JSON.parse(script(html, 'question-data')), data);
+  const embeddedData = JSON.parse(script(html, 'question-data'));
+  assert.deepEqual(embeddedData, data);
+  for (const level of embeddedData.levels) {
+    for (const field of ['peopleHandle', 'aiHandle']) {
+      for (const language of ['zh', 'en']) {
+        assert.match(level[field]?.[language], /\S/, 'Missing L' + level.level + ' ' + field + '.' + language);
+      }
+    }
+  }
   assert.equal(script(html, 'scoring-engine'), fs.readFileSync(path.join(__dirname, 'scoring.cjs'), 'utf8').trim());
 });
 

@@ -1,6 +1,14 @@
 # AI 舰队分级自测
 
-9 道题，按近期真实工作作答。测的是做法，不是能力。中文、英文可以随时切换，已选答案保留。结果对照五级工作方式，并给出下一步的技能和手册章节。
+九道题测的是你们现在怎样协作。请按近期真实工作作答。中文、英文可以随时切换，已选答案保留。结果对照五级工作方式，并给出下一步的技能和手册章节。
+
+每级结果旁的“人还管什么”和“AI 自己管什么”两栏写的是这一级常见的分工。读这两栏时，可以对照下面这段关于自治的说明。
+
+AI 舰队组织的自治：各岗位在授权内自己分工、互审，也能按约定修改今后做事的规矩；人是其中的成员，定方向，也管对外承诺、花钱和删东西。
+
+The nine questions ask how you work together today. Each result has two columns showing how work is usually shared at that level. Read “What people still handle” and “What AI handles on its own” alongside the description of self-governance below.
+
+In a self-governing AI fleet, roles divide the work, review each other’s results and revise their own working rules within agreed authority. People are members of the organization: they set direction and handle external commitments, spending and deletion.
 
 ## 本地打开
 

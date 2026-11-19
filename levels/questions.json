@@ -113,6 +113,8 @@
       "title": {"zh": "用一个AI", "en": "Working with one AI"},
       "card": {"zh": "我与AI一起，把一件真实的活做下去。", "en": "I work with AI on real tasks."},
       "summary": {"zh": "当前做法以一个AI接下整件活为主。", "en": "Your current practice centers on one AI handling the work."},
+      "peopleHandle": {"zh": "提要求，定下一步", "en": "Say what you need and decide the next step."},
+      "aiHandle": {"zh": "一个 AI 接下一件活", "en": "One AI takes on a task."},
       "next": {"zh": "挑一件真实的活，让一个AI分角色做，写清每个角色交什么。", "en": "Choose a real task. Give one AI distinct roles and define each role's output."},
       "skills": ["fleet-setup", "fleet-taskbook"],
       "chapters": [1, 2]
@@ -122,6 +124,8 @@
       "title": {"zh": "按角色分开干活", "en": "Working in separate roles"},
       "card": {"zh": "我的工作已经按角色分开做。", "en": "My work is already split by role."},
       "summary": {"zh": "你已开始按角色安排工作，角色之间的接力还可写得更清楚。", "en": "You assign work by role; the handoffs between roles can become clearer."},
+      "peopleHandle": {"zh": "定角色，说明各交什么", "en": "Define roles and say what each should deliver."},
+      "aiHandle": {"zh": "按角色做各自的部分，一个 AI 也能兼任几个角色", "en": "Each role does its part. One AI can fill several roles."},
       "next": {"zh": "让几个AI按流程接力，写清每一步的输入、交付和接手人。", "en": "Have several AIs follow a workflow. Define each step's input, output and receiver."},
       "skills": ["fleet-taskbook", "fleet-setup"],
       "chapters": [1, 2]
@@ -131,6 +135,8 @@
       "title": {"zh": "几个AI按流程接力", "en": "Several AIs following a workflow"},
       "card": {"zh": "前一步的交付，接着成为下一步的输入。", "en": "Each output becomes the input for the next step."},
       "summary": {"zh": "几个AI已经按步骤接力，前一步的交付会交给下一步。", "en": "Several AIs pass work along defined steps, using each other's outputs."},
+      "peopleHandle": {"zh": "约定步骤和交付要求", "en": "Agree on the steps and expected outputs."},
+      "aiHandle": {"zh": "接过上一位的成果，按约定交给下一位", "en": "Each AI takes the previous AI’s work and passes it on as agreed."},
       "next": {"zh": "把同一项工作分给不同厂商的AI，让另一家独立审，作者不验收自己；完成、交付、合格分开检查。", "en": "Divide the same work across providers. Have another provider review independently; authors do not accept their own work. Check completion, delivery and acceptance separately."},
       "skills": ["fleet-dispatch", "fleet-taskbook"],
       "chapters": [2]
@@ -140,6 +146,8 @@
       "title": {"zh": "几家厂商的AI分工、互相审", "en": "AIs from different providers divide and review work"},
       "card": {"zh": "完成、交付和合格，分别核对证据。", "en": "I check evidence for completion, delivery and acceptance separately."},
       "summary": {"zh": "不同厂商的AI在同一项工作里分工，并由另一家独立审。", "en": "AIs from different providers divide the same work and review it independently."},
+      "peopleHandle": {"zh": "定验收要求，处理授权以外的争议", "en": "Set acceptance criteria and handle disputes outside the AI’s authority."},
+      "aiHandle": {"zh": "同一件活由一家写、另一家独立审，分别查证是否做完、交回、合格", "en": "One provider’s AI drafts the work. Another provider’s AI reviews it independently. They check separately whether the work is finished, handed in and up to standard."},
       "next": {"zh": "保留常设部门；重启先读、收工先写；核对实际结果，记下没做完和待人定的事；把人的职责列进组织，按审批表定下落实价值观的行为条款。", "en": "Keep standing departments. Read before resuming and write before stopping. Verify actual results and record unfinished work and pending human decisions. Include the human’s responsibilities in the organization and use the approval table to decide rules for putting values into practice."},
       "skills": ["fleet-chart", "fleet-memory", "fleet-setup", "fleet-values"],
       "chapters": [1, 3, 5]
@@ -149,6 +157,8 @@
       "title": {"zh": "常设的 AI 舰队", "en": "A standing AI fleet"},
       "card": {"zh": "有部门、有记忆、有价值观，人在组织里面。", "en": "Departments, memory and values stay in place, with the human inside the organization."},
       "summary": {"zh": "常设的 AI 舰队：有部门、有记忆、有价值观，人在组织里面。", "en": "A standing AI fleet with departments, memory and values, with the human inside the organization."},
+      "peopleHandle": {"zh": "定方向和授权，管对外承诺、花钱和删东西", "en": "Set direction and decide who can do what. Handle external commitments, spending and deletion."},
+      "aiHandle": {"zh": "部门长期负责，收工写交接，接班读记录、核对进度。改规矩由成员提议，同伴先审、另一厂商的 AI 复核，有权的岗位定稿，成员据此做决定", "en": "Departments have ongoing duties. Members write handoff notes before stopping. The next member reads them and checks progress. A member proposes a rule change, a peer reviews it and another provider’s AI checks it. The authorized role finalizes the rule. Members use it to make decisions."},
       "next": {"zh": "继续核对实际交付和交接，按真实工作调整岗位、记忆和规则。", "en": "Keep checking actual outputs and handoffs. Adjust roles, memory and rules to the work."},
       "skills": ["fleet-memory", "fleet-precheck", "fleet-values"],
       "chapters": [3, 4, 5]
