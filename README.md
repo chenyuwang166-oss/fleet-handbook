@@ -33,7 +33,7 @@ For a one-off task that one person can sign off on, with no handoff to follow, u
 
 ## When a group of AI agents finishes a round, who gets to change how the next round's work is divided, based on the results?
 
-Fleet members can use deliverables and review findings to propose a change. Each project’s [approval table](skills/fleet-setup/templates/en/approvals.md) names the role authorized to decide each kind of change. The human sets direction, can take part in any judgment, and handles external commitments, spending and deletion. The next member can check the original work and the decision record to see why the assignment changed and from which task the new arrangement applies.
+Fleet members can use deliverables and review findings to propose a change. Each project’s [approval table](skills/fleet-setup/templates/en/approvals.md) names the role authorized to decide each kind of change. The human sets direction, can take part in any judgment, and handles external commitments, spending and deletion. Whoever takes over can check that round’s deliverables and review findings, and the [decision log](skills/fleet-setup/templates/en/decisions.md) (which says who decided and why), to find out why the assignments changed and from which task the new assignments take effect.
 
 **Is this recursive self-improvement (RSI)?** Here the organization changes how it assigns work and sets rules. The models do not modify their own weights. Every change goes through peer review followed by a check by a model from another provider. Each change and its grounds are recorded for the next member to verify.
 
