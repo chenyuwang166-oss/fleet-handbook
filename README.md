@@ -88,13 +88,13 @@ Once your fleet is in place, choose a decision you need to make now, such as wha
 
 ### Optional board
 
-To see who is waiting on whom, ask `fleet-chart` to make a board from your project’s records, then open `fleet/board.html` in your browser.
+To see who is waiting on whom, ask `fleet-chart` to make a board, a web page built from your project’s records, then open `fleet/board.html` in your browser.
 
 ## Hand back the evidence so the next member can take over
 
 Use `fleet-taskbook` to write the brief (in `fleet/task-briefs/`). Agree on what evidence to use, which file the author will deliver, what it takes to pass review and who can make the decision.
 
-Use `fleet-dispatch` to assign the work to the author. A peer checks the file against the brief first. For the independent review that follows, choose a model from a provider other than the author’s. If the project manager wrote part of the file, another provider’s model checks that part too. Verify which provider each model comes from and that the second provider’s CLI or API works. For CLI access, give the project manager the [verified command](install/README.md#verified-invocation-methods). For API access, set the address, model name and key in environment variables and give the project manager only their names. See [API setup](install/README.md#api).
+Use `fleet-dispatch` to assign the work to the author. A peer checks the file against the brief first. For the independent review that follows, choose a model from a provider other than the author’s. If the AI project manager wrote part of the file, another provider’s model checks that part too. Verify which provider each model comes from and that the second provider’s CLI or API works. For CLI access, give the project manager the [verified command](install/README.md#verified-invocation-methods). For API access, set the address, model name and key in environment variables and give the project manager only their names. See [API setup](install/README.md#api).
 
 Give the reviewer the brief, the file the author produced and the same source material. The reviewer opens the file and checks each requirement agreed up front. If something falls short, the reviewer points to the exact spot, explains which requirement it misses and shows why. The reviewer checks the revised file when the author sends it back.
 
@@ -108,19 +108,21 @@ Before stopping, use [`fleet-memory`](skills/fleet-memory/SKILL.md) to leave han
 
 The nine skills are instructions an AI member can follow. Choose one for the problem in front of you. The five handbook chapters explain the decisions behind them.
 
+The `fleet-chart` board is a web page showing who is waiting on whom and which tasks are blocked. The weekly card shows the week’s review results in one image, including how many tasks passed and how many issues reviewers flagged for correction.
+
 | When you need to… | Skill | Handbook |
 |---|---|---|
 | Use the project’s goals and current team to draw up a table of roles (`fleet/members.md`), showing who does what, who checks it and what the human decides | [`fleet-setup`](skills/fleet-setup/SKILL.md) | [Chapter 1](handbook/en/01-what-is-an-ai-fleet.md) |
 | Write down what evidence the decision needs, what to deliver, how to check it and when to ask for changes | [`fleet-taskbook`](skills/fleet-taskbook/SKILL.md) | [Chapter 2](handbook/en/02-write-and-review.md) |
 | Assign the work, collect the file and ask a model from another provider to check it independently | [`fleet-dispatch`](skills/fleet-dispatch/SKILL.md) | [Chapter 2](handbook/en/02-write-and-review.md) |
 | Help the next member resume work from project notes, handoff notes and past decisions. Flag recurring problems for review | [`fleet-memory`](skills/fleet-memory/SKILL.md) | [Chapter 3](handbook/en/03-memory.md) |
-| Use the role table to draw an org chart that includes the human. Track progress on the board and save the chart and weekly card as images | [`fleet-chart`](skills/fleet-chart/SKILL.md) | [Chapter 1](handbook/en/01-what-is-an-ai-fleet.md) |
+| Use the role table to draw an org chart that includes the human. Track progress and save the org chart and the weekly card as images | [`fleet-chart`](skills/fleet-chart/SKILL.md) | [Chapter 1](handbook/en/01-what-is-an-ai-fleet.md) |
 | Check a draft against your list of internal terms and risky phrases before release | [`fleet-precheck`](skills/fleet-precheck/SKILL.md) | [Chapter 4](handbook/en/04-decisions.md) |
 | Resolve a disagreement. Members explain their choices, the project manager sums up their reasons, and the role named in the approval table decides | [`fleet-values`](skills/fleet-values/SKILL.md) | [Chapter 5](handbook/en/05-values.md) |
-| Schedule checks and reminders on a host that supports them, carry out one round of agreed work within your authority and leave notes for the next member | [`fleet-rounds`](skills/fleet-rounds/SKILL.md) (experimental) | [Chapter 3](handbook/en/03-memory.md) |
+| Schedule checks and reminders in an AI tool that supports them, carry out one round of agreed work within your authority and leave notes for the next member | [`fleet-rounds`](skills/fleet-rounds/SKILL.md) (experimental) | [Chapter 3](handbook/en/03-memory.md) |
 | Collect issues and comments, draft replies or fixes and bring them to a human for approval | [`fleet-issues`](skills/fleet-issues/SKILL.md) (experimental) | [Chapter 4](handbook/en/04-decisions.md) |
 
-We are still trying the two skills marked experimental in our own fleet and will revise them based on what we learn. You also get [templates for project notes, role descriptions and working together](skills/fleet-setup/templates/en/) and [answers to common questions](handbook/en/faq.md). The skills use the Agent Skills format. Your existing tools do the work.
+We are still trying the two skills marked experimental in our own fleet and will revise them based on what we learn. You also get [templates for project notes, role descriptions and working together](skills/fleet-setup/templates/en/) and [answers to common questions](handbook/en/faq.md). In the Agent Skills format, each skill is a folder containing a `SKILL.md` file. You can install the skills in any AI tool that reads this format. Your existing tools do the work.
 
 ## Five principles
 

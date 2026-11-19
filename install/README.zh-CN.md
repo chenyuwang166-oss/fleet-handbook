@@ -20,7 +20,7 @@ git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbo
 
 ## 两种语言，一个技能入口
 
-每个源技能都有英文 `SKILL.md` 和中文 `SKILL.zh.md`。宿主发现的是 `SKILL.md`；`SKILL.zh.md` 是语言源文件，不是第二个技能目录。`--lang zh` 会把中文源文件的内容复制成安装后的 `SKILL.md`。插件使用英文入口。英文安装只包含英文模板，因此装好的技能目录里没有中文文件名。中文安装保留两套模板，供现有中文入口使用。英文项目采用 `fleet/members.md`、`fleet/handoff.md`、`fleet/role-cards/`、`fleet/task-briefs/` 等英文工作文件名；中文项目沿用现有中文文件名。脚本会识别项目是中文还是英文。组织图和发前检查脚本也接受 `--lang auto`、`--lang en` 或 `--lang zh`；看板脚本接受 `--lang en` 或 `--lang zh`。帮助信息包含两种语言。
+每个源技能都有英文 `SKILL.md` 和中文 `SKILL.zh.md`。宿主发现的是 `SKILL.md`；`SKILL.zh.md` 是语言源文件，不是第二个技能目录。`--lang zh` 会把中文源文件的内容复制成安装后的 `SKILL.md`。插件使用英文入口。英文安装只包含英文模板，因此装好的技能目录里没有中文文件名。中文安装保留两套模板，供现有中文入口使用。英文项目采用 `fleet/members.md`、`fleet/handoff.md`、`fleet/role-cards/`、`fleet/task-briefs/` 等英文工作文件名。中文项目沿用中文文件名，`fleet-setup` 照[成员名册模板](../skills/fleet-setup/templates/zh/成员.md)填出项目里的 `fleet/成员.md`。脚本会识别项目是中文还是英文。组织图和发前检查脚本也接受 `--lang auto`、`--lang en` 或 `--lang zh`；看板脚本接受 `--lang en` 或 `--lang zh`。帮助信息包含两种语言。
 
 项目卡放在项目根目录的 `AGENTS.md`。新建的根目录 `CLAUDE.md` 只有 `@AGENTS.md`，原有说明要保留。MetaCode 通过 `CLAUDE.md` 的导入读项目卡，照模板准备项目文件即可。MetaCode 和开源的 metacodes 是两个程序。
 
