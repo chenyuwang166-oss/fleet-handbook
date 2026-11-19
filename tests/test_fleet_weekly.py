@@ -717,6 +717,56 @@ def review_checks(project, lang, key, when, rows, round_number=1):
 
 
 class WeeklyTrialTests(unittest.TestCase):
+    def test_split_trial_records_with_the_same_id_count_once(self):
+        for lang, words in TRIAL_WORDS.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                write(project, 'fleet/' + WORDS[lang]['decisions'],
+                      f"## 2026-11-12 D007\n- {words['category']}: {words['label']}\n- {words['start']}:\n\n"
+                      f"## 2026-11-13 D007\n- {words['category']}:\n- {words['start']}: 2026-11-14\n\n"
+                      f"## 2026-11-13 D007\n- {words['category']}: 〔待定：{words['category']}〕\n"
+                      f"- {words['start']}: 〔待定：YYYY-MM-DD〕\n")
+                review_checks(project, lang, '001', '2026-11-13', [(words['label'], words['fail'])])
+                review_checks(project, lang, '002', '2026-11-14', [(words['label'], words['ok'])])
+
+                rule, = weekly.collect(project, lang, TODAY)['trials']
+                self.assertEqual((rule['id'], rule['category'], rule['start']),
+                                 ('D007', words['label'], date(2026, 11, 14)))
+                section = Page(weekly.render(project, lang, TODAY)).text_in('trial-rules')
+                self.assertEqual(section.count('D007'), 1)
+                self.assertIn(words['before'] + ' 1/1', section)
+                self.assertIn(words['after'] + ' 0/1', section)
+
+    def test_incomplete_trial_records_name_the_id_and_missing_field(self):
+        for lang, words in TRIAL_WORDS.items():
+            cases = ((words['start'], '2026-11-14',
+                      '这条规矩缺问题类别' if lang == 'zh' else 'This rule is missing the issue category'),
+                     (words['category'], words['label'],
+                      '这条规矩缺试行起日' if lang == 'zh' else 'This rule is missing the trial start date'))
+            for field, value, message in cases:
+                with self.subTest(lang=lang, field=field), temporary_directory() as directory:
+                    project = Path(directory)
+                    entry = f'## 2026-11-12 D008\n- {field}: {value}\n'
+                    write(project, 'fleet/' + WORDS[lang]['decisions'], entry + '\n' + entry)
+                    page = Page(weekly.render(project, lang, TODAY))
+                    self.assertNotIn('D008', page.text_in('share-card'))
+                    notes = page.text_in('calculation-notes')
+                    self.assertEqual(notes.count('D008'), 1)
+                    self.assertIn(message, notes)
+
+    def test_bold_decision_category_matches_plain_review_category(self):
+        for lang, words in TRIAL_WORDS.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                write(project, 'fleet/' + WORDS[lang]['decisions'],
+                      f"## 2026-11-12 D007\n- {words['category']}: \t **{words['label']}**  \n"
+                      f"- {words['start']}: 2026-11-14\n\n"
+                      f"## 2026-11-13 D007\n- {words['category']}: __{words['label']}__\n"
+                      f"- {words['category']}: {words['label']}\n")
+                review_checks(project, lang, '001', TODAY, [(words['label'], words['fail'])])
+                rule, = weekly.collect(project, lang, TODAY)['trials']
+                self.assertEqual((rule['category'], rule['after']), (words['label'], (1, 1)))
+
     def test_category_matches_exactly_after_trimming_and_removing_outer_bold(self):
         for lang, words in TRIAL_WORDS.items():
             with self.subTest(lang=lang), temporary_directory() as directory:

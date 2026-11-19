@@ -218,8 +218,15 @@ def single_date(values):
     return None
 
 
+def clean_category(value):
+    category = value.strip()
+    if len(category) >= 4 and category[:2] in ('**', '__') and category.endswith(category[:2]):
+        return category[2:-2]
+    return category
+
+
 def trial_rules(decisions, end):
-    fields_by_id, rules = {}, {}
+    fields_by_id = {}
     for heading, body in decision_entries(decisions):
         ids = set(re.findall(r'\bD[0-9]+\b', heading))
         if len(ids) != 1 or '〔待定' in heading:
@@ -227,22 +234,31 @@ def trial_rules(decisions, end):
         identifier, = ids
         categories = record_values(body, '问题类别|Issue category')
         starts = record_values(body, '试行起日|Trial start')
+        if not categories and not starts and not record_values(body, '试行规矩|Trial rule'):
+            continue
         all_categories, all_starts = fields_by_id.setdefault(identifier, (set(), set()))
-        all_categories.update(categories)
-        all_starts.update(starts)
-        # Only a single complete entry can establish a rule. Never assemble one from fragments.
-        start = single_date(starts)
-        if len(categories) == 1 and start and start <= end:
-            category, = categories
+        for value in categories:
+            category = clean_category(value)
             if category and '〔待定' not in category:
-                rules[identifier] = dict(id=identifier, category=category, start=start)
+                all_categories.add(category)
+        all_starts.update(value for value in starts if value and '〔待定' not in value)
 
-    conflicts = sorted((identifier for identifier, (categories, starts) in fields_by_id.items()
-                        if len(categories) > 1 or len(starts) > 1), key=board.natural_key)
-    for identifier in conflicts:
-        rules.pop(identifier, None)
-    ordered = sorted(rules.values(), key=lambda rule: (-rule['start'].toordinal(), board.natural_key(rule['id'])))
-    return ordered, conflicts
+    rules, conflicts, missing = [], [], []
+    for identifier in sorted(fields_by_id, key=board.natural_key):
+        categories, starts = fields_by_id[identifier]
+        if not categories:
+            missing.append((identifier, 'category'))
+        if not starts:
+            missing.append((identifier, 'start'))
+        if len(categories) > 1 or len(starts) > 1:
+            conflicts.append(identifier)
+            continue
+        start = single_date(starts)
+        if categories and start and start <= end:
+            category, = categories
+            rules.append(dict(id=identifier, category=category, start=start))
+    rules.sort(key=lambda rule: (-rule['start'].toordinal(), board.natural_key(rule['id'])))
+    return rules, conflicts, missing
 
 
 def category_checks(text):
@@ -254,9 +270,7 @@ def category_checks(text):
         for row in rows:
             if len(row) != len(header):
                 continue
-            category = row[category_column].strip()
-            if len(category) >= 4 and category[:2] in ('**', '__') and category.endswith(category[:2]):
-                category = category[2:-2]
+            category = clean_category(row[category_column])
             if category:
                 checks.setdefault(category, None)
                 failed = check_failed(row[results[0]]) if countable else None
@@ -266,9 +280,9 @@ def category_checks(text):
 
 
 def trial_counts(decisions, tasks, report_texts, end):
-    rules, conflicts = trial_rules(decisions, end)
+    rules, conflicts, missing = trial_rules(decisions, end)
     if not rules:
-        return rules, conflicts
+        return rules, conflicts, missing
     # The board groups numbered task versions. Unnumbered copies of a brief
     # that refer to the same reviewed delivery also share a single sample.
     delivery_groups, report_deliveries = {}, {}
@@ -312,7 +326,7 @@ def trial_counts(decisions, tasks, report_texts, end):
         rule['before'] = (sum(before.values()), len(before))
         rule['after'] = (sum(after.values()), len(after))
         rule['category_seen'] = rule['category'] in seen_categories
-    return rules, conflicts
+    return rules, conflicts, missing
 
 
 def first_review_hints(project, report_files):
@@ -404,6 +418,7 @@ def collect(project, lang=None, today=None):
         pending = None
     decided, incomplete_count, decision_source = 0, 0, None
     trials, trial_conflicts = [], []
+    trial_missing = []
     for language_choice in (language, 'en' if language == 'zh' else 'zh'):
         candidate = fleet / board.MAPS[language_choice][3]
         content = board.read(candidate, fleet)
@@ -415,7 +430,7 @@ def collect(project, lang=None, today=None):
         if not content and not readable_empty:
             continue
         decision_source = candidate.name
-        trials, trial_conflicts = trial_counts(content, tasks, report_texts, end)
+        trials, trial_conflicts, trial_missing = trial_counts(content, tasks, report_texts, end)
         for entry in decision_records(content, rows):
             if entry['date'] and not start <= entry['date'] <= end:
                 continue
@@ -442,6 +457,7 @@ def collect(project, lang=None, today=None):
                 decision_source=decision_source, incomplete_decisions=incomplete, first_sources=hint_sources,
                 incomplete_decision_count=incomplete_count, undated_question_count=undated_count,
                 models=model_count(rows), roster=roster_path, reports=reports, trials=trials, trial_conflicts=trial_conflicts,
+                trial_missing=trial_missing,
                 file_time=any(report['fallback'] for task in tasks for report in task['reports']),
                 completed_files=[report['file'] for _, report in done],
                 issue_unknown=sum(value is None for value in issue_values), undated_questions=undated,
@@ -498,6 +514,8 @@ def trial_section(out, card, project, data, y):
         empty = '还没有试行记录' if zh else 'No trial rules recorded'
         if data['trial_conflicts']:
             empty = '试行记录有冲突，编号见卡下说明。' if zh else 'Conflicting trial records. See the IDs below the card.'
+        elif data['trial_missing']:
+            empty = '试行记录需要补全，编号见卡下说明。' if zh else 'Incomplete trial records. See the IDs below the card.'
         rows.append(card.svg_text(empty, 104, y, size=26, fill='#686a72'))
     height = y - top + 32
     out.append('<g id="trial-rules"><rect x="64" y="{}" width="952" height="{}" rx="24" fill="#fff"/>'.format(top, height))
@@ -635,6 +653,11 @@ def render(project, lang=None, today=None):
                    for rule in data['trials'] if not rule['category_seen']]
     conflict_note = '这条规矩的记录有冲突，没算进来。' if zh else 'This rule has conflicting records and was excluded.'
     diagnostics.extend(f'{identifier} — {conflict_note}' for identifier in data['trial_conflicts'])
+    missing_notes = {
+        'category': '这条规矩缺问题类别。' if zh else 'This rule is missing the issue category.',
+        'start': '这条规矩缺试行起日。' if zh else 'This rule is missing the trial start date.',
+    }
+    diagnostics.extend(f'{identifier} — {missing_notes[field]}' for identifier, field in data['trial_missing'])
     if diagnostics:
         notes_html[-1] += '<ul>' + ''.join(f'<li>{escape(note)}</li>' for note in diagnostics) + '</ul>'
     details = '<section id="calculation-notes" style="font-size:14px;line-height:1.6;overflow-wrap:anywhere"><h2>{}</h2><ul>{}</ul></section>'.format(
