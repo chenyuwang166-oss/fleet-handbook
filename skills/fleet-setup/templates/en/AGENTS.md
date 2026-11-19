@@ -4,7 +4,7 @@ After a restart, session change or context compaction, read the project card and
 
 ## Goal
 
-〔待定：Ongoing goal, next decision, and acceptance criteria〕
+〔待定：The project's long-term goal, what the fleet will deliver, how its work will be checked, and which decisions stay with the human〕
 
 Only the project manager role maintains this card. Other roles propose changes through handoffs and the decision log.
 

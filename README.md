@@ -29,7 +29,7 @@ Note: multi-agent collaboration here includes what's often called an agent swarm
 
 For a one-off task that one person can sign off on, with no handoff to follow, use what you already have. This handbook sets out the procedures the lab has used to change roles and rules so you can inspect, adapt, and try them in your own project.
 
-[Start with a decision in your project](#start-with-a-decision-in-your-project) ｜ [See why the fleet added a role](handbook/en/01-what-is-an-ai-fleet.md#change-duty-role)
+[Build a fleet for my project](#build-a-fleet-for-my-project) ｜ [See why the fleet added a role](handbook/en/01-what-is-an-ai-fleet.md#change-duty-role)
 
 ## When a group of AI agents finishes a round, who gets to change how the next round's work is divided, based on the results?
 
@@ -37,11 +37,10 @@ Fleet members can use deliverables and review findings to propose a change. Each
 
 **Is this recursive self-improvement (RSI)?** Here the organization changes how it assigns work and sets rules. The models do not modify their own weights. Every change goes through peer review followed by a check by a model from another provider. Each change and its grounds are recorded for the next member to verify.
 
-If your project has a decision whose evidence, decision maker or acceptance criteria will affect the next person’s work, start with that one. You can also take the [nine-question self-check](https://chenyuwang166-oss.github.io/fleet-handbook/levels/) to see which practice your team could use.
+Use [Build a fleet for my project](#build-a-fleet-for-my-project) to set up roles and reporting lines, then give the fleet its first assignment on a decision you need to make now. You can also take the [nine-question self-check](https://chenyuwang166-oss.github.io/fleet-handbook/levels/) to see which practice your team could use.
 
-## Start with a decision in your project
-
-Start with a decision your long-term project needs this week and identify who needs the answer to take the next step.
+<a name="start-with-a-decision-in-your-project"></a>
+## Build a fleet for my project
 
 You can start with one AI tool. Have Python 3.9 or later and Git ready. From your own project directory, run this in Git Bash, or in a terminal on macOS or Linux. If your system has only `python3`, use it in place of `python`.
 
@@ -53,35 +52,43 @@ The handbook is downloaded to your home directory. `--host all` installs the nin
 
 The handbook and skills are free under the MIT license. Your AI tools are not: you pay for your tool's subscription, and once you connect a second provider, it bills at its own rates; API use is billed by usage. Whether to add that cost is your call.
 
-Once the skills are installed, open a new session in your project and try them on one decision you need to make now: what goes into this release, which of two options to take, or whether a batch of results is good enough. Send your AI the message below (these are your words to it), with the brackets filled in. It will hand back a plan for that decision: who does the work, who checks it, when it has to be redone, and which step is left for you to decide. A later session, a different model or another person can pick up from that plan.
+Once the skills are installed, open a new session in your project. Fill in the brackets and send the message below to your AI. It will give you a table of roles (`fleet/members.md`) and an org chart (`fleet/chart.md`). You’ll see which roles you need, who reports to whom, who checks whose work and which decisions stay with you. It also writes project notes in the root `AGENTS.md` and sets up other working files in `fleet/`, including decision and handoff records, so a new session, a different model or another person can pick up the work.
+
+After it shows you the chart, it asks you to choose a decision for the first assignment. Before handing out the work, it asks for any missing details about which AI tools you use and how to call them, one question at a time, and gets your permission before testing each method for the first time.
 
 ```text
-Use fleet-setup.
+Use fleet-setup to build a fleet for my project.
 My project: [the long-term goal, in one sentence]
-The decision in front of me: [for example: which features go into this release]
-Material at hand: [files, links or a few lines of explanation]
+Who works on it now: [for example: just me, plus two AI tools]
+Material at hand: [file paths, links or a few lines of explanation. Leave out keys and passwords.]
 
-Set up just this one decision for me:
-- who does the work, who checks it, and what counts as passing
-- when the work has to be sent back and redone
-- which step must be left for me to decide
-Keep the rules my project already has. Don't start a new set.
-When you're done, give me the conclusion, then write down what a new person or a fresh session should check first before taking over.
+Please give me:
+- which roles it needs, and what each one is responsible for and delivers
+- who reports to whom, and who checks whose work
+- which decisions must stay with me
+If my project already has rules, follow them. Don't start a new set.
+When the fleet is set up, use fleet-chart to draw an org chart with me in it. Then write down what a new person or a fresh session should check first before taking over.
 ```
 
 | When | What to do | How to tell it is done |
 |---|---|---|
-| Start | Choose a decision already due this week. Name whose next step depends on it and keep the programs and workflows already in use. | The project card points to the source material and names one deliverable, its reviewer and the conditions for sending it back. |
-| First handoff | The author submits the original deliverable. The reviewer checks it against the agreed conditions. Send disputed evidence and open decisions to whoever has authority. | Report separately whether the run ended, whether the deliverable arrived and whether it passed review. With one provider, prepare the evidence and handoff and mark independent cross-provider review pending. |
-| Next round | Ask a different member or a fresh session to use only the project card, deliverable and handoff to say what to continue, why, and which step must wait. | The reason traces back to a decision and the status matches the deliverable. If the same obstacle recurs, propose changing one permission, brief or role. Otherwise, keep the existing rule. Don’t invent a failure for the demonstration. |
+| Build the fleet | Describe the project, who works on it and what material you have. The AI lists the roles, who reports to whom and which decisions stay with you, then draws the org chart. | The role table says what each role does and delivers. The model assignment table in the same file says who checks the work under “Accepted by”. The reporting lines match the table of roles, and you’re on the chart. |
+| First assignment | Choose a decision you already need to make. One member does the work and another checks it against criteria agreed up front. If they disagree, the role with authority decides. | Check three things separately. Is the work finished? Do you have the deliverable? Did it pass review? If you have only one model provider, mark review by another provider as pending. |
+| Next handoff | A different member or a fresh session takes over using only the project notes (`AGENTS.md` in the project root), the deliverable and the handoff notes (`fleet/handoff.md`). | They can say what to continue, why and which step must wait. Propose changing a rule only when the same problem keeps coming up. |
 
-### Optional organization chart and board
-
-Once the responsibilities are clear, you can ask `fleet-chart` to draw the organization from the roster. In our Codex test, the time from the first prompt to seeing the chart was about 5 minutes at medium reasoning effort and about 10 minutes at the highest effort, excluding typing time. The lines show who reports to whom. Each role has a standing responsibility that a different model or program can take over.
+In our Codex test, the time from the first prompt to seeing the chart was about 6 minutes at medium reasoning effort and about 9 minutes at the highest effort, excluding typing time.
 
 <img src="assets/chart-en.png" alt="AI fleet organization chart" width="640">
 
-A board is optional too. Ask `fleet-chart` to make one from your project’s records, then open `fleet/board.html` in your browser.
+Each line on the chart links a role to the role it reports to. Each role has a standing responsibility that a different model or program can take over.
+
+### First assignment: try the fleet on a real decision
+
+Once your fleet is in place, choose a decision you need to make now, such as what goes into this release, which of two options to choose, or whether a batch of results meets your criteria. Your AI will show you the first task brief before it assigns the work. The brief says who does the work, who checks it, what sends the work back and which step you decide.
+
+### Optional board
+
+To see who is waiting on whom, ask `fleet-chart` to make a board from your project’s records, then open `fleet/board.html` in your browser.
 
 ## Hand back the evidence so the next member can take over
 
