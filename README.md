@@ -94,7 +94,7 @@ To see who is waiting on whom, ask `fleet-chart` to make a board, a web page bui
 
 Use `fleet-taskbook` to write the brief (in `fleet/task-briefs/`). Agree on what evidence to use, which file the author will deliver, what it takes to pass review and who can make the decision.
 
-Use `fleet-dispatch` to assign the work to the author. A peer checks the file against the brief first. For the independent review that follows, choose a model from a provider other than the author’s. If the AI project manager wrote part of the file, another provider’s model checks that part too. Verify which provider each model comes from and that the second provider’s CLI or API works. For CLI access, give the project manager the [verified command](install/README.md#verified-invocation-methods). For API access, set the address, model name and key in environment variables and give the project manager only their names. See [API setup](install/README.md#api).
+Use `fleet-dispatch` to assign the work to the author. A peer checks the file against the brief first. For the independent review that follows, choose a model from a provider other than the author’s. If the AI project manager wrote part of the file, another provider’s model checks that part too. Verify which provider each model comes from and that the second provider’s CLI or API works. For CLI access, give the project manager the [verified command](install/README.md#verified-invocation-methods). For API access, put the address, model name, and key in environment variables, and tell the project manager only the names of those variables. See [API setup](install/README.md#api).
 
 Give the reviewer the brief, the file the author produced and the same source material. The reviewer opens the file and checks each requirement agreed up front. If something falls short, the reviewer points to the exact spot, explains which requirement it misses and shows why. The reviewer checks the revised file when the author sends it back.
 
@@ -104,7 +104,7 @@ Before stopping, use [`fleet-memory`](skills/fleet-memory/SKILL.md) to leave han
 
 ## What you can use
 
-**An organization grown from the work beats a workflow drawn up front.** Keep the workflow that already runs well. When the same work or interruption keeps coming back, use the record to propose a role for it. The fleet’s project manager [did exactly that](handbook/en/01-what-is-an-ai-fleet.md#change-duty-role).
+**An organization grown from the work beats a workflow drawn up front.** Keep the workflow that already runs well. When the same work or interruption keeps coming back, use the record to propose a role for it. The fleet’s AI project manager [did exactly that](handbook/en/01-what-is-an-ai-fleet.md#change-duty-role).
 
 The nine skills are instructions an AI member can follow. Choose one for the problem in front of you. The five handbook chapters explain the decisions behind them.
 
@@ -118,7 +118,7 @@ The `fleet-chart` board is a web page showing who is waiting on whom and which t
 | Help the next member resume work from project notes, handoff notes and past decisions. Flag recurring problems for review | [`fleet-memory`](skills/fleet-memory/SKILL.md) | [Chapter 3](handbook/en/03-memory.md) |
 | Use the role table to draw an org chart that includes the human. Track progress and save the org chart and the weekly card as images | [`fleet-chart`](skills/fleet-chart/SKILL.md) | [Chapter 1](handbook/en/01-what-is-an-ai-fleet.md) |
 | Check a draft against your list of internal terms and risky phrases before release | [`fleet-precheck`](skills/fleet-precheck/SKILL.md) | [Chapter 4](handbook/en/04-decisions.md) |
-| Resolve a disagreement. Members explain their choices, the project manager sums up their reasons, and the role named in the approval table decides | [`fleet-values`](skills/fleet-values/SKILL.md) | [Chapter 5](handbook/en/05-values.md) |
+| Resolve a disagreement. Members explain their choices, the AI project manager sums up their reasons, and the role named in the approval table decides | [`fleet-values`](skills/fleet-values/SKILL.md) | [Chapter 5](handbook/en/05-values.md) |
 | Schedule checks and reminders in an AI tool that supports them, carry out one round of agreed work within your authority and leave notes for the next member | [`fleet-rounds`](skills/fleet-rounds/SKILL.md) (experimental) | [Chapter 3](handbook/en/03-memory.md) |
 | Collect issues and comments, draft replies or fixes and bring them to a human for approval | [`fleet-issues`](skills/fleet-issues/SKILL.md) (experimental) | [Chapter 4](handbook/en/04-decisions.md) |
 

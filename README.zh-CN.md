@@ -114,7 +114,7 @@ git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbo
 | 让下一位凭项目说明、交接记录和已做的决定接着做。记下反复遇到的问题，留给大家一起回顾 | [`fleet-memory`](skills/fleet-memory/SKILL.zh.md) | [第3章](handbook/zh/03-memory.md) |
 | 按岗位表画组织图，把人也画进去。跟踪任务进展，把组织图和周报卡存成图片 | [`fleet-chart`](skills/fleet-chart/SKILL.zh.md) | [第1章](handbook/zh/01-what-is-an-ai-fleet.md) |
 | 发布前，按自己的词表检查草稿，再由人核对命中项 | [`fleet-precheck`](skills/fleet-precheck/SKILL.zh.md) | [第4章](handbook/zh/04-decisions.md) |
-| 成员有分歧时，各自说明怎样取舍、为什么。项目经理汇总意见，由审批流里负责这件事的岗位拍板 | [`fleet-values`](skills/fleet-values/SKILL.zh.md) | [第5章](handbook/zh/05-values.md) |
+| 成员有分歧时，各自说明怎样取舍、为什么。AI 项目经理汇总意见，由审批流里负责这件事的岗位拍板 | [`fleet-values`](skills/fleet-values/SKILL.zh.md) | [第5章](handbook/zh/05-values.md) |
 | 用支持定时任务的 AI 工具，按约定定时检查、提醒，在授权范围内把已定的工作推进一轮，写下下一位该从哪里接着做 | [`fleet-rounds`](skills/fleet-rounds/SKILL.zh.md)（试用） | [第3章](handbook/zh/03-memory.md) |
 | 接住新 issue 和评论，起草回复和改动，汇总后交给人逐条确认 | [`fleet-issues`](skills/fleet-issues/SKILL.zh.md)（试用） | [第4章](handbook/zh/04-decisions.md) |
 
