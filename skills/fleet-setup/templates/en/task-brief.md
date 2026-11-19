@@ -28,3 +28,15 @@ Save the deliverable on its own at the path specified in the brief. Save the not
 If the tool can save only the entire response in one file, write the deliverable first, then put `## Notes` on its own line and include the status and notes there. On receipt, the project manager moves the text below that heading into the notes file, removes the entire notes section from the delivery file, and checks that only the deliverable remains. Then 〔待定：Review role〕 checks the source materials and deliverable against the acceptance criteria. Authors do not accept their own work.
 
 Use the notes file to flag problems with this brief or suggest another approach. If you believe the brief should not be followed, explain why there. You may decline the task.
+
+Write a separate review report for each task. Record the actual review date, the overall conclusion and all the checks in one results table. Keep every required change in that table, including any without a category. Use the example format below with this task’s date, checks and results. Enter one issue category per row, copying its short name from the opportunity log. Label both passing and failing checks whenever the category applies and was actually checked. Leave the category blank for checks that were skipped or did not apply.
+
+```markdown
+Review date: YYYY-MM-DD
+Conclusion: Failed
+
+| Check | Issue category | Result |
+| --- | --- | --- |
+| Delivery contains only the finished work | Notes in delivery | Passed |
+| Evidence labels match the source | Evidence mislabeled | Failed |
+```

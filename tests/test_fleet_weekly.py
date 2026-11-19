@@ -81,7 +81,7 @@ def issue_report(body, lang='en', passed=False):
 
 
 def reviewed_task(project, lang, key, when, passed=True, round_number=1,
-                  report_name=None, issue_body=None, title=None, issue_heading=None):
+                  report_name=None, issue_body=None, title=None, issue_heading=None, date_label=None):
     words = WORDS[lang]
     delivery = 'fleet/{}/{}.md'.format(words['deliveries'], key)
     brief = 'fleet/{}/{}.md'.format(words['briefs'], key)
@@ -94,7 +94,7 @@ def reviewed_task(project, lang, key, when, passed=True, round_number=1,
     write(project, delivery, '完成\n\nDraft.\n')
     report = 'fleet/{}/{}'.format(words['deliveries'], report_name or key + '-review.md')
     text = '# {}\n\n{}: {}\n\n{}\n\n'.format(
-        words['review'], words['dated'], when,
+        words['review'], date_label or words['dated'], when,
         words['passed'] if passed else words['returned'])
     if round_number is not None:
         text += '{}: {}\n\n'.format(words['round'], round_number)
@@ -683,6 +683,231 @@ class WeeklyMetricTests(unittest.TestCase):
                 self.assertEqual(weekly.collect(project, today=TODAY)['language'], lang)
                 override = 'en' if lang == 'zh' else 'zh'
                 self.assertEqual(weekly.collect(project, lang=override, today=TODAY)['language'], override)
+
+
+TRIAL_WORDS = {
+    'zh': dict(category='问题类别', label='证据标错', other='交付混入说明', start='试行起日',
+               rule='试行规矩', date='审核日期', result='结果', ok='通过', fail='不通过',
+               before='改前', after='改后', no_before='没有改前记录', no_after='还没有样本'),
+    'en': dict(category='Issue category', label='Evidence label', other='Notes in delivery',
+               start='Trial start', rule='Trial rule', date='Review date', result='Result',
+               ok='Passed', fail='Failed', before='Before', after='After',
+               no_before='No pre-trial records', no_after='No samples yet'),
+}
+
+
+def trial_decisions(project, lang, entries=(('D007', '2026-11-14'),)):
+    words = TRIAL_WORDS[lang]
+    text = []
+    for identifier, start in entries:
+        text.append(f"## 2026-11-12 {identifier}\n\n- {WORDS[lang]['maker']}: Manager\n"
+                    f"- {words['rule']}: {words['label']}\n"
+                    f"- {words['category']}: {words['label']}\n- {words['start']}: {start}\n")
+    write(project, 'fleet/' + WORDS[lang]['decisions'], '\n'.join(text))
+
+
+def review_checks(project, lang, key, when, rows, round_number=1):
+    words = TRIAL_WORDS[lang]
+    table = [f"| # | {words['result']} | {words['category']} |", "| --- | --- | --- |"]
+    for index, (category, result) in enumerate(rows, 1):
+        table.append(f'| {index} | {result} | {category} |')
+    return reviewed_task(project, lang, key, when, passed=all(r != words['fail'] for _, r in rows),
+                         round_number=round_number, report_name=f'{key}-r{round_number}-review.md',
+                         issue_body='\n'.join(table), date_label=words['date'])
+
+
+class WeeklyTrialTests(unittest.TestCase):
+    def test_category_matches_exactly_after_trimming_and_removing_outer_bold(self):
+        for lang, words in TRIAL_WORDS.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                trial_decisions(project, lang)
+                category = words['label']
+                for key, name in (('001', f'\t **{category}**  '), ('002', f'  {category}\t'),
+                                  ('003', category + 's'), ('004', '**' + category),
+                                  ('005', category.swapcase() if lang == 'en' else '证据 标错')):
+                    review_checks(project, lang, key, TODAY, [(name, words['fail'])])
+                rule, = weekly.collect(project, lang, TODAY)['trials']
+                self.assertEqual(rule['after'], (2, 2))
+
+    def test_unseen_category_and_known_category_without_samples_display_differently(self):
+        for lang, words in TRIAL_WORDS.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                trial_decisions(project, lang)
+                review_checks(project, lang, '001', TODAY, [(words['label'] + 's', words['ok'])])
+                missing = '没有这个类别' if lang == 'zh' else 'No review report lists this category'
+                page = Page(weekly.render(project, lang, TODAY))
+                for region in ('share-card', 'calculation-notes'):
+                    self.assertIn(missing, page.text_in(region))
+                self.assertNotIn(words['no_after'], page.text_in('trial-rules'))
+
+                # A retained review in the other language's folder names the category, but
+                # it has no linked task and its row does not document a pass or failure.
+                other_lang = 'en' if lang == 'zh' else 'zh'
+                other = TRIAL_WORDS[other_lang]
+                table = (f"| {other['category']} | {other['result']} |\n"
+                         f"| --- | --- |\n| {words['label']} | N/A |")
+                report_path = 'fleet/' + WORDS[other_lang]['deliveries'] + '/archived-review.md'
+                write(project, report_path, issue_report(table, other_lang))
+                section = Page(weekly.render(project, lang, TODAY)).text_in('trial-rules')
+                self.assertNotIn(missing, section)
+                self.assertIn(words['no_before'], section)
+                self.assertIn(words['no_after'], section)
+
+    def test_failed_result_words_agree_for_issue_and_trial_counts(self):
+        for result in ('未通过', '不通过（缺出处）', '必改', '必须修改', 'Fail', 'Failed', 'Rejected',
+                       'Changes required: fix source', 'REQUIRED CHANGES'):
+            with self.subTest(result=result):
+                report = issue_report(f'| Issue category | Result |\n| --- | --- |\n| Source | **{result}** |')
+                self.assertEqual(weekly.issue_count(report), 1)
+                self.assertEqual(weekly.category_checks(report), {'Source': True})
+
+    def assert_trial_conflict(self, lang, change, within_entry):
+        words = TRIAL_WORDS[lang]
+        with temporary_directory() as directory:
+            project = Path(directory)
+            trial_decisions(project, lang)
+            path = 'fleet/' + WORDS[lang]['decisions']
+            original = (project / path).read_text(encoding='utf-8')
+            field, new_value = change
+            old_value = words['label'] if field == words['category'] else '2026-11-14'
+            old_line = f'- {field}: {old_value}'
+            new_line = f'- {field}: {new_value}'
+            changed = original + new_line + '\n' if within_entry else original.replace(old_line, new_line)
+            # A valid copy of D007 cannot resolve its conflict. Equal repeats in D008 are harmless.
+            valid = original.replace('D007', 'D008') + old_line + '\n'
+            write(project, path, '\n'.join((original, changed, valid, valid)))
+            review_checks(project, lang, '001', TODAY, [(words['label'], words['fail'])])
+            rule, = weekly.collect(project, lang, TODAY)['trials']
+            self.assertEqual((rule['id'], rule['after']), ('D008', (1, 1)))
+            page = Page(weekly.render(project, lang, TODAY))
+            text = ' '.join(page.texts).casefold()
+            for term in ('d007', '冲突', '没算进来') if lang == 'zh' else ('d007', 'conflict', 'excluded'):
+                self.assertIn(term, text)
+
+    def test_conflicting_decisions_with_same_id_are_named_and_excluded(self):
+        for lang, words in TRIAL_WORDS.items():
+            for change in ((words['category'], words['other']), (words['start'], '2026-11-13')):
+                with self.subTest(lang=lang, field=change[0]):
+                    self.assert_trial_conflict(lang, change, within_entry=False)
+
+    def test_conflicting_repeated_fields_are_named_and_excluded(self):
+        for lang, words in TRIAL_WORDS.items():
+            for change in ((words['category'], words['other']), (words['start'], '2026-11-13')):
+                with self.subTest(lang=lang, field=change[0]):
+                    self.assert_trial_conflict(lang, change, within_entry=True)
+
+    def test_three_recurrences_before_and_none_after_count_reviewed_tasks(self):
+        for lang, words in TRIAL_WORDS.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                trial_decisions(project, lang)
+                failed = (words['label'], words['fail'])
+                clean = (words['label'], words['ok'])
+                unrelated = (words['other'], words['fail'])
+                # Two failed checks and a second review are still one task in this period.
+                review_checks(project, lang, '001', '2026-11-03', [failed, failed])
+                review_checks(project, lang, '001', '2026-11-10', [clean], round_number=2)
+                review_checks(project, lang, '002', '2026-11-11', [failed])
+                review_checks(project, lang, '003', '2026-11-13', [failed])
+                review_checks(project, lang, '004', '2026-11-13', [clean, unrelated])
+                # The same task can be checked again on the first day of the trial.
+                review_checks(project, lang, '001', '2026-11-14', [clean], round_number=3)
+                review_checks(project, lang, '005', TODAY, [clean])
+                review_checks(project, lang, '006', TODAY, [unrelated, (words['label'], 'N/A')])
+                review_checks(project, lang, '007', TODAY + timedelta(days=1), [failed])
+
+                rule, = weekly.collect(project, lang, TODAY)['trials']
+                self.assertEqual((rule['id'], rule['category'], rule['start']),
+                                 ('D007', words['label'], date(2026, 11, 14)))
+                self.assertEqual(rule['before'], (3, 4))
+                self.assertEqual(rule['after'], (0, 2))
+                section = Page(weekly.render(project, lang, TODAY)).text_in('trial-rules')
+                self.assertIn(words['before'] + ' 3/4', section)
+                self.assertIn(words['after'] + ' 0/2', section)
+
+    def test_no_samples_after_excludes_undated_review_even_with_dated_delivery(self):
+        for lang, words in TRIAL_WORDS.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                trial_decisions(project, lang)
+                failed = [(words['label'], words['fail'])]
+                review_checks(project, lang, '001', '2026-11-13', failed)
+                _, delivery, _ = review_checks(project, lang, '002', '', failed)
+                write(project, delivery, f"{WORDS[lang]['dated']}: {TODAY}\n")
+                review_checks(project, lang, '003', TODAY, [(words['other'], words['ok'])])
+                rule, = weekly.collect(project, lang, TODAY)['trials']
+                self.assertEqual(rule['before'], (1, 1))
+                self.assertEqual(rule['after'], (0, 0))
+                section = Page(weekly.render(project, lang, TODAY)).text_in('trial-rules')
+                self.assertIn(words['no_after'], section)
+                self.assertNotIn('0/0', section)
+
+    def test_no_pre_trial_records_when_only_review_is_on_start_day(self):
+        for lang, words in TRIAL_WORDS.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                trial_decisions(project, lang, [('D007', '2026-11-14'), ('D008', ''),
+                                                ('D009', '2026-11-18'), ('D010', '2026-11-99')])
+                review_checks(project, lang, '001', '2026-11-14', [(words['label'], words['fail'])])
+                rule, = weekly.collect(project, lang, TODAY)['trials']
+                self.assertEqual(rule['before'], (0, 0))
+                self.assertEqual(rule['after'], (1, 1))
+                section = Page(weekly.render(project, lang, TODAY)).text_in('trial-rules')
+                self.assertIn(words['no_before'], section)
+                self.assertNotIn('0/0', section)
+
+    def test_shared_review_is_ambiguous_but_copied_brief_is_one_task(self):
+        for lang, words in TRIAL_WORDS.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                trial_decisions(project, lang)
+                failed = [(words['label'], words['fail'])]
+                _, _, shared = review_checks(project, lang, '001', TODAY, failed)
+                _, second_delivery, _ = review_checks(project, lang, '002', TODAY,
+                                                       [(words['label'], words['ok'])])
+                # This failed row cannot be attributed to either of the two reviewed tasks.
+                report = (project / shared).read_text(encoding='utf-8')
+                write(project, shared, report + f'\n`{second_delivery}`\n')
+                brief, _, _ = review_checks(project, lang, 'draft', TODAY, failed)
+                write(project, (Path(brief).parent / 'copy.md'),
+                      (project / brief).read_text(encoding='utf-8'))
+
+                rule, = weekly.collect(project, lang, TODAY)['trials']
+                self.assertEqual(rule['after'], (1, 2))
+
+    def test_untagged_legacy_reviews_keep_all_four_weekly_metrics(self):
+        for lang, words in TRIAL_WORDS.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                project_records(project, lang, '- 2026-11-16 Choose a version.')
+                trial_decisions(project, lang)
+                reviewed_task(project, lang, '001', '2026-11-12', passed=False, issue_body='- Fix it.',
+                              report_name='001-rejected-review.md')
+                reviewed_task(project, lang, '001', '2026-11-15', round_number=2)
+                reviewed_task(project, lang, '002', TODAY)
+
+                result = weekly.collect(project, lang, TODAY)
+                self.assertEqual([result[k] for k in ('completed', 'first_pass', 'issues', 'questions')],
+                                 [2, 50, 1, 1])
+                rule, = result['trials']
+                self.assertEqual((rule['before'], rule['after']), ((0, 0), (0, 0)))
+
+    def test_exported_card_shows_latest_three_trials_and_overflow(self):
+        for lang in TRIAL_WORDS:
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                trial_decisions(project, lang, [('D007', '2026-11-13'), ('D002', '2026-11-17'),
+                                                ('D005', '2026-11-14'), ('D003', '2026-11-16')])
+                parsed = Page(weekly.render(project, lang, TODAY))
+                section = parsed.text_in('trial-rules')
+                self.assertEqual(re.findall(r'D\d{3}', section), ['D002', 'D003', 'D005'])
+                self.assertIn('另有 1 条' if lang == 'zh' else '1 more', section)
+                self.assertIn(section, parsed.text_in('share-card'))
+                svg = next(attrs for tag, attrs in parsed.tags if tag == 'svg')
+                bottom = float(svg['viewbox'].split()[-1])
+                self.assertTrue(all(float(attrs['y']) < bottom for tag, attrs in parsed.tags if tag == 'text'))
 
 
 class WeeklyPageTests(unittest.TestCase):

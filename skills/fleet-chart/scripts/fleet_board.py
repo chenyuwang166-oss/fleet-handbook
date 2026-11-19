@@ -326,7 +326,8 @@ def unfinished_note(first_line):
                          r'(?:尚未|未|没(?:有)?)完成|卡在|卡住)', status, re.I))
 
 
-def task_records(project, language, with_roster=True):
+def task_records(project, language, with_roster=True, *, review_reports=None):
+    """Build task records and optionally collect report text, including unlinked reviews."""
     fleet = project / 'fleet'
     briefs, deliveries, logs, notes = {}, {}, {}, {}
     other_products = set()
@@ -356,6 +357,8 @@ def task_records(project, language, with_roster=True):
         if re.search(r'清单|checklist', stem, re.I):
             continue
         if re.search(r'(?:审核|review)$', stem, re.I) or re.search(r'^# +.*(?:审核|\breview\b)', content, re.I | re.M):
+            if review_reports is not None:
+                review_reports[path] = content
             conclusion = review_result(content)
             if conclusion:
                 report_conclusions[path] = conclusion

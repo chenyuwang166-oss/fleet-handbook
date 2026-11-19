@@ -25,6 +25,8 @@ def sibling(name):
 board = sibling('fleet_board')
 chart = sibling('fleet_chart')
 OUTPUTS = {'zh': '周报卡.html', 'en': 'weekly.html'}
+MISSING_CATEGORY = {'zh': '审核报告里没有这个类别，请核对类别名。',
+                    'en': 'No review report lists this category. Check the category name.'}
 
 
 def project_name(project, card):
@@ -66,6 +68,39 @@ def observed_text(text):
     return re.sub(r'<!--[\s\S]*?-->', '', '\n'.join(lines))
 
 
+RESULT_COLUMNS = {'结果', '审核结果', 'result', 'review result', 'status'}
+
+
+def tables_with_column(text, names):
+    """Yield Markdown tables with one matching column, preserving escaped pipes."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines[:-1]):
+        if not line.strip().startswith('|'):
+            continue
+        header = chart.cells(line)
+        columns = [i for i, value in enumerate(header) if value.casefold() in names]
+        separator = chart.cells(lines[index + 1])
+        if len(columns) != 1 or len(separator) != len(header) or not all(re.fullmatch(r':?-{3,}:?', c) for c in separator):
+            continue
+        rows = []
+        for row_line in lines[index + 2:]:
+            if not row_line.strip().startswith('|'):
+                break
+            rows.append(chart.cells(row_line))
+        if rows:
+            yield header, columns[0], rows
+
+
+def check_failed(value):
+    """True for a required change, False for a pass, None for an unrecognized result."""
+    result = value.strip('* ')
+    if re.match(r'^(?:不通过|未通过|必改|必须修改|Fail(?:ed)?\b|Reject(?:ed)?\b|Changes required\b|Required changes\b)', result, re.I):
+        return True
+    if result.casefold() in ('通过', 'pass', 'passed'):
+        return False
+    return None
+
+
 def issue_count(text):
     """Required changes in a rejected review; suggestions never count."""
     text = observed_text(text)
@@ -74,32 +109,15 @@ def issue_count(text):
         return None
     if board.outcome(conclusion) != 'returned':
         return 0
-    # Use the roster parser's escaped-pipe handling for Markdown review tables.
-    # Only an explicit result column establishes which rows actually failed.
-    result_names = {'结果', '审核结果', 'Result', 'Review result', 'Status'}
     table_counts = []
-    lines = text.splitlines()
-    for index, line in enumerate(lines[:-1]):
-        if not line.strip().startswith('|'):
-            continue
-        header = chart.cells(line)
-        columns = [i for i, value in enumerate(header) if value.casefold() in {h.casefold() for h in result_names}]
-        separator = chart.cells(lines[index + 1])
-        if len(columns) != 1 or len(separator) != len(header) or not all(re.fullmatch(r':?-{3,}:?', c) for c in separator):
-            continue
-        count, rows = 0, 0
-        for row_line in lines[index + 2:]:
-            if not row_line.strip().startswith('|'):
-                break
-            row = chart.cells(row_line)
+    for header, result_column, rows in tables_with_column(text, RESULT_COLUMNS):
+        count = 0
+        for row in rows:
             if len(row) != len(header):
                 return None
-            result = row[columns[0]].strip('* ')
-            rows += 1
-            if re.match(r'^(?:不通过|未通过|必改|必须修改|Failed?\b|Rejected?\b|Changes required\b|Required changes\b)', result, re.I):
+            if check_failed(row[result_column]) is True:
                 count += 1
-        if rows:
-            table_counts.append(count)
+        table_counts.append(count)
     if table_counts:
         return sum(table_counts)
 
@@ -167,11 +185,14 @@ def human_maker(value, roster):
     return False
 
 
+def decision_entries(text):
+    parts = re.split(r'(?m)^##\s+(.+?)\s*$', observed_text(text))
+    return zip(parts[1::2], parts[2::2])
+
+
 def decision_records(text, roster):
     result = []
-    parts = re.split(r'(?m)^##\s+(.+?)\s*$', observed_text(text))
-    for index in range(1, len(parts), 2):
-        heading, body = parts[index:index + 2]
+    for heading, body in decision_entries(text):
         maker = re.search(r'(?im)^[ \t]*[-*]?[ \t]*(?:谁定|Decision maker)[ \t]*[:：][ \t]*([^\r\n]*)$', body)
         if '〔待定' in heading and not re.search(r'\d{4}-\d{2}-\d{2}', heading):
             continue
@@ -181,6 +202,117 @@ def decision_records(text, roster):
             continue
         result.append(dict(date=board.written_date('## ' + heading), human=human_maker(maker[1], roster) if maker else None))
     return result
+
+
+def record_values(text, names):
+    pattern = r'^[ \t]*[-*]?[ \t]*(?:' + names + r')[ \t]*[:：]([^\n]*)$'
+    return {value.strip() for value in re.findall(pattern, text, re.I | re.M)}
+
+
+def single_date(values):
+    if len(values) == 1 and '' not in values:
+        try:
+            return board.as_today(next(iter(values)))
+        except ValueError:
+            pass
+    return None
+
+
+def trial_rules(decisions, end):
+    fields_by_id, rules = {}, {}
+    for heading, body in decision_entries(decisions):
+        ids = set(re.findall(r'\bD[0-9]+\b', heading))
+        if len(ids) != 1 or '〔待定' in heading:
+            continue
+        identifier, = ids
+        categories = record_values(body, '问题类别|Issue category')
+        starts = record_values(body, '试行起日|Trial start')
+        all_categories, all_starts = fields_by_id.setdefault(identifier, (set(), set()))
+        all_categories.update(categories)
+        all_starts.update(starts)
+        # Only a single complete entry can establish a rule. Never assemble one from fragments.
+        start = single_date(starts)
+        if len(categories) == 1 and start and start <= end:
+            category, = categories
+            if category and '〔待定' not in category:
+                rules[identifier] = dict(id=identifier, category=category, start=start)
+
+    conflicts = sorted((identifier for identifier, (categories, starts) in fields_by_id.items()
+                        if len(categories) > 1 or len(starts) > 1), key=board.natural_key)
+    for identifier in conflicts:
+        rules.pop(identifier, None)
+    ordered = sorted(rules.values(), key=lambda rule: (-rule['start'].toordinal(), board.natural_key(rule['id'])))
+    return ordered, conflicts
+
+
+def category_checks(text):
+    """Map every named category to its check result, or None if it was only listed."""
+    checks = {}
+    for header, category_column, rows in tables_with_column(text, {'问题类别', 'issue category'}):
+        results = [i for i, name in enumerate(header) if name.casefold() in RESULT_COLUMNS]
+        countable = len(results) == 1 and all(len(row) == len(header) for row in rows)
+        for row in rows:
+            if len(row) != len(header):
+                continue
+            category = row[category_column].strip()
+            if len(category) >= 4 and category[:2] in ('**', '__') and category.endswith(category[:2]):
+                category = category[2:-2]
+            if category:
+                checks.setdefault(category, None)
+                failed = check_failed(row[results[0]]) if countable else None
+                if failed is not None and checks[category] is not True:
+                    checks[category] = failed
+    return checks
+
+
+def trial_counts(decisions, tasks, report_texts, end):
+    rules, conflicts = trial_rules(decisions, end)
+    if not rules:
+        return rules, conflicts
+    # The board groups numbered task versions. Unnumbered copies of a brief
+    # that refer to the same reviewed delivery also share a single sample.
+    delivery_groups, report_deliveries = {}, {}
+    for task in tasks:
+        for report in task['reports']:
+            delivery_groups.setdefault(report['delivery'], set()).add(task['group'])
+            report_deliveries.setdefault(report['file'], set()).add(report['delivery'])
+
+    owners = {}
+    for delivery, groups in delivery_groups.items():
+        numbered = {group for group in groups if not group.startswith('file:')}
+        if len(numbered) <= 1:
+            owners[delivery] = min(numbered or groups)
+
+    history, seen_categories = {}, set()
+    for file, content in report_texts.items():
+        text = observed_text(content)
+        checks = category_checks(text)
+        seen_categories.update(checks)
+        groups = {owners.get(delivery) for delivery in report_deliveries.get(file, ())}
+        if None in groups or len(groups) != 1:
+            continue  # A combined review does not say which task each row checks.
+        group, = groups
+        # The old metrics can fall back to delivery/log dates or mtime. The
+        # trial comparison needs the reviewer's own date to pick the right side.
+        day = single_date(record_values(text, '审核日期|日期|Review date|Date'))
+        if not day or day > end or not board.review_result(text):
+            continue
+        for category, failed in checks.items():
+            if failed is not None:
+                history.setdefault(category, []).append((day, group, failed))
+
+    for rule in rules:
+        # Count distinct applicable reviewed tasks on each side across all
+        # recorded history. Any failed check/round counts once on that side.
+        # A task checked on both sides is one sample in each period.
+        before, after = {}, {}
+        for day, group, failed in history.get(rule['category'], ()):
+            period = before if day < rule['start'] else after
+            period[group] = failed or period.get(group, False)
+        rule['before'] = (sum(before.values()), len(before))
+        rule['after'] = (sum(after.values()), len(after))
+        rule['category_seen'] = rule['category'] in seen_categories
+    return rules, conflicts
 
 
 def first_review_hints(project, report_files):
@@ -211,7 +343,8 @@ def collect(project, lang=None, today=None):
     end = board.as_today(today)
     start = end - timedelta(days=6)
     fleet = project / 'fleet'
-    tasks = board.task_records(project, language)
+    report_texts = {}
+    tasks = board.task_records(project, language, review_reports=report_texts)
     _, done, _ = board.task_overview(tasks, end)
     # Copied, unnumbered briefs may point at the very same reviewed delivery.
     # Preserve the board's per-task/version rules, then deduplicate that evidence.
@@ -240,7 +373,7 @@ def collect(project, lang=None, today=None):
         for report in task['reports']:
             if report['date'] and start <= report['date'] <= end:
                 reports.setdefault(report['file'], report)
-    issue_values = [issue_count(board.read(fleet / path, fleet)) for path in reports]
+    issue_values = [issue_count(report_texts[path]) for path in reports]
     issues = sum(issue_values) if issue_values and all(v is not None for v in issue_values) else None
     rows, roster_path = [], None
     for language_choice in (language, 'en' if language == 'zh' else 'zh'):
@@ -270,6 +403,7 @@ def collect(project, lang=None, today=None):
     if undated:
         pending = None
     decided, incomplete_count, decision_source = 0, 0, None
+    trials, trial_conflicts = [], []
     for language_choice in (language, 'en' if language == 'zh' else 'zh'):
         candidate = fleet / board.MAPS[language_choice][3]
         content = board.read(candidate, fleet)
@@ -281,6 +415,7 @@ def collect(project, lang=None, today=None):
         if not content and not readable_empty:
             continue
         decision_source = candidate.name
+        trials, trial_conflicts = trial_counts(content, tasks, report_texts, end)
         for entry in decision_records(content, rows):
             if entry['date'] and not start <= entry['date'] <= end:
                 continue
@@ -306,7 +441,7 @@ def collect(project, lang=None, today=None):
                 decided=decided, pending=pending, questions_available=questions_available,
                 decision_source=decision_source, incomplete_decisions=incomplete, first_sources=hint_sources,
                 incomplete_decision_count=incomplete_count, undated_question_count=undated_count,
-                models=model_count(rows), roster=roster_path, reports=reports,
+                models=model_count(rows), roster=roster_path, reports=reports, trials=trials, trial_conflicts=trial_conflicts,
                 file_time=any(report['fallback'] for task in tasks for report in task['reports']),
                 completed_files=[report['file'] for _, report in done],
                 issue_unknown=sum(value is None for value in issue_values), undated_questions=undated,
@@ -316,7 +451,63 @@ def collect(project, lang=None, today=None):
                     r'^##\s+' + re.escape(heading) + r'\s*$', card, re.M | re.I)), board.MAPS[language][4]))
 
 
+def trial_section(out, card, project, data, y):
+    """Draw into the shared SVG. Its viewBox grows by the measured row heights."""
+    language = data['language']
+    zh = language == 'zh'
+    title = '试行的规矩' if zh else 'Rules on trial'
+    trials = data['trials']
+    top = y
+    rows = [card.svg_text(title, 104, y + 48, size=29, weight=600)]
+    y += 96
+    if trials:
+        legend = '复发单数 / 适用单数' if zh else 'Tasks with a recurrence / applicable tasks'
+        rows.append(card.svg_text(legend, 104, y, size=25, fill='#686a72'))
+        for trial in trials[:3]:
+            y += 16
+            start = trial['start'].isoformat()
+            since = start + ' 起' if zh else 'from ' + start
+            heading = ' · '.join((clean(trial['id'], project, language),
+                                  clean(trial['category'], project, language), since))
+            for line in card.text_lines(heading, 872, size=27):
+                y += 44
+                rows.append(card.svg_text(line, 104, y, size=27, weight=600))
+            if not trial['category_seen']:
+                for line in card.text_lines(MISSING_CATEGORY[language], 850, size=26):
+                    y += 44
+                    rows.append(card.svg_text(line, 126, y, size=26, fill='#4b4e57'))
+                continue
+            for key, label, empty in (
+                    ('before', '改前' if zh else 'Before', '没有改前记录' if zh else 'No pre-trial records'),
+                    ('after', '改后' if zh else 'After', '还没有样本' if zh else 'No samples yet')):
+                repeated, applicable = trial[key]
+                count = f'{repeated}/{applicable}' if applicable else empty
+                y += 44
+                rows.append(card.svg_text(f'{label}  {count}', 126, y, size=26, fill='#4b4e57'))
+        more = len(trials) - 3
+        if more > 0:
+            summary = f'另有 {more} 条' if zh else f'{more} more'
+            missing = sum(not rule['category_seen'] for rule in trials[3:])
+            if missing:
+                summary += (f'，其中 {missing} 条的类别没有出现在审核报告里，请核对类别名。' if zh else
+                            f'. For {missing} of these, no review report lists the category. Check the category names.')
+            for line in card.text_lines(summary, 872, size=25):
+                y += 42
+                rows.append(card.svg_text(line, 104, y, size=25, fill='#686a72'))
+    else:
+        empty = '还没有试行记录' if zh else 'No trial rules recorded'
+        if data['trial_conflicts']:
+            empty = '试行记录有冲突，编号见卡下说明。' if zh else 'Conflicting trial records. See the IDs below the card.'
+        rows.append(card.svg_text(empty, 104, y, size=26, fill='#686a72'))
+    height = y - top + 32
+    out.append('<g id="trial-rules"><rect x="64" y="{}" width="952" height="{}" rx="24" fill="#fff"/>'.format(top, height))
+    out.extend(rows)
+    out.append('</g>')
+    return top + height + 20
+
+
 def render(project, lang=None, today=None):
+    project = Path(project)
     data = collect(project, lang, today)
     card = sibling('fleet_card')
     language = data['language']
@@ -421,14 +612,34 @@ def render(project, lang=None, today=None):
         out.append(card.wrapped_text(note, 104, y + 153, 872, size=26, line_height=32, fill='#686a72'))
         out.append('</g>')
         y += height + 20
+    y = trial_section(out, card, project, data, y)
     footer = '按现有记录生成 · 文件变了，重新生成就更新' if zh else 'Built from existing records · Run again to refresh'
     out.append(card.svg_text(footer, 64, y + 22, size=23, fill='#686a72'))
     height = max(1350, y + 66)
     svg = '<svg xmlns="http://www.w3.org/2000/svg" id="share-card" width="1080" height="{}" viewBox="0 0 1080 {}" role="img" aria-label="{}" font-family="Noto Sans SC, Source Han Sans SC, Microsoft YaHei, Segoe UI, sans-serif">{}</svg>'.format(
         height, height, title, '\n'.join(out))
+    trial_note = ('按审核报告写明的日期累计。试行日前算改前，从试行日到本卡截止日算改后。报告须关联任务并写明审核结论。'
+                  '每侧按单去重，结果表中同类项有明确通过或不通过，就计一单适用。其中任一轮有同类项不通过，就计一单复发。'
+                  '如果前后任务种类不同，或后来的任务更简单，复发少了也未必是规矩起了作用。换一批同类任务，再看复发是不是还少。'
+                  if zh else
+                  'Use the dates written in task-linked reports with a review conclusion. Before covers all earlier reviews. '
+                  "After runs from the trial start through this card's end date, inclusive. On each side count a task once "
+                  'if a result row explicitly passes or fails the category. Count it as a recurrence if any such row fails in any round. '
+                  'If the kinds of tasks changed or later tasks were easier, fewer repeat issues alone do not show that the rule helped. '
+                  'Check whether the issue remains less common in another batch of comparable tasks.')
+    title_labels += ('试行的规矩' if zh else 'Rules on trial',)
+    sources.append(trial_note)
+    notes_html = ['<strong>{}</strong> {}'.format(escape(label), escape(source))
+                  for label, source in zip(title_labels, sources)]
+    diagnostics = [f"{rule['id']} ({clean(rule['category'], project, language)}) — {MISSING_CATEGORY[language]}"
+                   for rule in data['trials'] if not rule['category_seen']]
+    conflict_note = '这条规矩的记录有冲突，没算进来。' if zh else 'This rule has conflicting records and was excluded.'
+    diagnostics.extend(f'{identifier} — {conflict_note}' for identifier in data['trial_conflicts'])
+    if diagnostics:
+        notes_html[-1] += '<ul>' + ''.join(f'<li>{escape(note)}</li>' for note in diagnostics) + '</ul>'
     details = '<section id="calculation-notes" style="font-size:14px;line-height:1.6;overflow-wrap:anywhere"><h2>{}</h2><ul>{}</ul></section>'.format(
         '这些数怎么算' if zh else 'How these numbers are calculated',
-        ''.join('<li><strong>{}</strong> {}</li>'.format(escape(label), escape(source)) for label, source in zip(title_labels, sources)))
+        ''.join(f'<li>{note}</li>' for note in notes_html))
     return card.document(svg, language, title, 'fleet-weekly-{}-{}.png'.format(data['end'].isoformat(), language), details_html=details)
 
 
