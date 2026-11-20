@@ -699,7 +699,7 @@ class FleetBoardTests(unittest.TestCase):
                                 if node.attrs.get('data-role') == words['writer'])
                     assigned = [node for node in role.nodes() if 'title' in node.attrs]
                     self.assertEqual(len(assigned), 1)
-                    self.assertEqual(assigned[0].text, first)
+                    self.assertEqual(assigned[0].text, ('派驻：' if lang == 'zh' else 'Assigned: ') + first)
                     self.assertEqual(assigned[0].attrs['title'], assignment)
                     self.assertNotIn(rest, role.text)
                     self.assertIn(html.escape(assignment), page)
@@ -719,7 +719,7 @@ class FleetBoardTests(unittest.TestCase):
                 role = next(node for node in PageText(page).section('people').nodes()
                             if node.attrs.get('data-role') == words['writer'])
                 assigned = next(node for node in role.nodes() if 'title' in node.attrs)
-                self.assertEqual(assigned.text, first)
+                self.assertEqual(assigned.text, ('派驻：' if lang == 'zh' else 'Assigned: ') + first)
                 self.assertIn(first + '; ' + rest, assigned.attrs['title'])
                 self.assertNotIn(rest, assigned.text)
                 self.assertFalse(any(node.tag in ('b', 'script') for node in assigned.nodes()))

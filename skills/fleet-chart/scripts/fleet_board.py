@@ -23,7 +23,7 @@ LABELS = {
                ended='跑完', receipt='收到', review='审过', yes='是', waiting_for='在等', assigned='派驻', notes='另有 {} 条说明写明当前不用你做',
                weekly='这周审过 {} 单', first='一次就过 {}%', file_time='按文件时间', chart='完整组织图',
                relative='[路径已隐藏]', details='依据', note='按 fleet/ 里的文件生成。再运行一次看板命令即可刷新。',
-               reports_to='汇报给：{}',
+               reports_to='汇报给：{}', assigned_to='派驻：{}',
                flagged='调用超时或失败', unidentified='岗位看不出'),
     'en': dict(title='Fleet board', waiting='Needs you', active='Work in progress', done='Done', people='Roster',
                none='Nothing needs you right now.', no_work='No work in progress.', empty='No records yet. They will show up here once you start.', no_done='Nothing passed review in the last 7 days.', unknown='Unknown', no='No',
@@ -32,7 +32,7 @@ LABELS = {
                ended='Run ended', receipt='Received', review='Review passed', yes='Yes', waiting_for='Waiting', assigned='Assigned', notes='{} more notes say nothing is needed from you now',
                weekly='{} passed review this week', first='First-pass rate {}%', file_time='By file time', chart='Full organization chart',
                relative='[path hidden]', details='Evidence', note='Built from the files in fleet/. Run the board command again to refresh.',
-               reports_to='Reports to: {}',
+               reports_to='Reports to: {}', assigned_to='Assigned: {}',
                flagged='Call timed out or failed', unidentified='Role unknown'),
 }
 STATES = ('dispatched', 'running', 'received', 'pending', 'passed', 'returned', 'missing', 'unknown')
@@ -689,7 +689,7 @@ def render(project, lang=None, today=None):
         for row in roster:
             working = row['Role'] in busy
             out.append('<article class="person" data-role="{}" data-busy="{}"><div class="person-head"><h3>{}</h3><span class="{}">{}</span></div><p class="meta" title="{}">{}</p><p class="meta">{}</p></article>'.format(
-                h(row['Role']), str(working).lower(), h(row['Role']), 'busy' if working else 'idle', h(labels['busy'] if working else labels['idle']), h(row['Assigned']), h(re.split(r'[；;]', row['Assigned'], maxsplit=1)[0].strip()), h(labels['reports_to'].format(row['Reports to']))))
+                h(row['Role']), str(working).lower(), h(row['Role']), 'busy' if working else 'idle', h(labels['busy'] if working else labels['idle']), h(row['Assigned']), h(labels['assigned_to'].format(re.split(r'[；;]', row['Assigned'], maxsplit=1)[0].strip())), h(labels['reports_to'].format(row['Reports to']))))
         out.append('</div>')
     else:
         out.append('<p class="empty">{}</p>'.format(h(labels['empty'])))
