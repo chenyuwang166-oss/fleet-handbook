@@ -136,13 +136,13 @@ class SkillStructureTests(unittest.TestCase):
     def test_setup_waits_after_the_decision_question_and_the_full_first_brief(self):
         for entry, examples, chores, wait, full_brief, revise, approval in (
             ('SKILL.md', 'use their project materials to ask “Should we …?” or “Which option should we choose?”',
-             'Leave bug fixes, extra tests and documentation cleanup out of the examples.',
+             'Leave bug fixes, extra tests and documentation cleanup out of the examples, and don\'t dress one up as a question such as “Should we fix this bug?”',
              "Stop here and wait for the human's reply.",
              'Show the entire brief to the human and ask them to reply “Go ahead” or say what to change.',
              'repeat step 2, stopping again for their reply',
              'Assign the work only after the human replies “Go ahead” to the current brief.'),
             ('SKILL.zh.md', '从项目自己的材料里找，只举“要不要……”或“……选哪一个”这类决定',
-             '别拿修 bug、补测试、整理文档当例子。', '问完就停下，等人回复。',
+             '别拿修 bug、补测试、整理文档当例子，也别把这类活改问成“要不要修这个 bug”来充数。', '问完就停下，等人回复。',
              '把整张任务书给人看，请人回“照做”或指出要改哪里。', '再按第 2 步把整张给人看，停下等人确认',
              '人对这一版任务书回了“照做”，才派活。'),
         ):
@@ -182,14 +182,26 @@ class SkillStructureTests(unittest.TestCase):
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.md', 'Read root `AGENTS.md`',
             'Before dispatching the first brief', 'approved that specific step before assigning it',
-            '“Go ahead” in this conversation', 'dated record in the brief naming the person',
+            '“Go ahead” in this conversation', "the brief's “Human approval” line, which names who approved",
             'show the human the full brief', 'stop and wait for their reply',
             "Routine assignments already authorized by the project's approval table can proceed.")
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.zh.md', '先读项目根目录 `AGENTS.md`',
             '派第一单前', '派那一步前就确认人批了这一步', '这次对话里人回的“照做”',
-            '任务书里记的批准人和日期', '把整张任务书给人看', '停下等人回复',
+            '任务书“人批准”一栏里记的批准人和日期', '把整张任务书给人看', '停下等人回复',
             '审批流已经授权的例行派活照常派。')
+
+    def test_brief_template_records_human_approval(self):
+        for template, field in (('skills/fleet-setup/templates/zh/任务书.md', '- 人批准：〔待定：'),
+                                ('skills/fleet-setup/templates/en/task-brief.md', '- Human approval: 〔待定：')):
+            with self.subTest(template=template):
+                lines = (ROOT / template).read_text(encoding='utf-8').splitlines()
+                level = next(i for i, line in enumerate(lines) if line.startswith(('- 推理档位：', '- Reasoning level:')))
+                self.assertTrue(lines[level + 1].startswith(field))
+        self.assert_line_contains('skills/fleet-setup/SKILL.zh.md', '人对这一版任务书回了“照做”，才派活。',
+                                  '把谁、哪天批的写进任务书的“人批准”一栏。')
+        self.assert_line_contains('skills/fleet-setup/SKILL.md', 'Assign the work only after the human replies',
+                                  "Record who approved it and when in the brief's “Human approval” line.")
 
     def test_reviews_trace_claims_and_log_unsourced_items_as_failed(self):
         for brief, entry, review, claims, decision, row, check, rule in (
@@ -226,8 +238,8 @@ class SkillStructureTests(unittest.TestCase):
     def test_dispatch_stops_on_an_unrecognized_reasoning_level(self):
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.md', 'If the tool offers no choice, use its default.',
-            'reports an error or rejects the assignment', 'stop and tell the human',
-            'which level names its help or error message lists', 'Update the brief before dispatching again.',
+            'reports an error or rejects the assignment', "stop, check the tool's help or the error message",
+            'for the level names it accepts, and tell the human', 'Update the brief before dispatching again.',
             'Never silently switch to the default.')
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.zh.md', '工具不让选就用工具默认。',
@@ -237,12 +249,12 @@ class SkillStructureTests(unittest.TestCase):
     def test_first_cli_assignment_checks_input_and_delivery_access(self):
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.md', "Before a command-line member's first assignment",
-            'read the inputs named in the brief', 'write a small test file in the delivery directory',
+            'read the inputs named in the brief', 'write a small test file in the delivery directory and then delete it',
             'from its own environment', 'copy the inputs into a working directory it can read',
             'fix write access', 'as blocked and exclude it from delivery failures')
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.zh.md', '第一次给命令行成员派活前',
-            '在自己的环境里读一遍任务书点名的输入', '到交付目录写一个小文件试试',
+            '在自己的环境里读一遍任务书点名的输入', '到交付目录写一个小文件试试，试完删掉它',
             '把输入材料复制进它读得到的工作目录', '先解决交付目录的写权限', '记为卡住，不算交付失败')
 
     def test_cli_concurrency_uses_measured_timeouts_and_queues_assignments(self):

@@ -4,6 +4,7 @@ Read root AGENTS.md and fleet/principles.md first; work from the project root.
 
 - Assigned to: 〔待定：Role, and the model provider assigned to it in the roster〕
 - Reasoning level: 〔待定：The tool's level name, such as high; write “Tool default” if the tool offers no choice. Default to high; a review uses at least the writer's level; give a one-sentence reason for any lower level〕
+- Human approval: 〔待定：For the first brief, or a step below that the human decides, write who replied “Go ahead” and on what date; write “Awaiting approval” until then〕
 
 ## Purpose
 
