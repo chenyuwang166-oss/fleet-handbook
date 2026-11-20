@@ -68,6 +68,7 @@ Please give me:
 - which decisions must stay with me
 If my project already has rules, follow them instead of starting a new set.
 When the fleet is set up, use fleet-chart to draw an org chart with me in it. Then write down what a new person or a fresh session should check first before taking over.
+When I give you the first assignment, show me its brief and wait for my go-ahead before anyone starts on it.
 ```
 
 | When | What to do | How to tell it is done |

@@ -66,6 +66,7 @@ git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbo
 - 哪些事必须留给我定
 项目里如果已经有规矩，就先照用，别另起一套。
 搭好以后，用 fleet-chart 画一张组织图，把我也画进去。再写清楚：换个人或新开一个会话接手时，要先核对哪几件事。
+第一单我来给；给了以后，先把任务书给我看，等我说可以再开工。
 ```
 
 | 何时 | 要做什么 | 怎样知道做完 |
