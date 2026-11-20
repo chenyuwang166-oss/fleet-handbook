@@ -14,32 +14,47 @@ spec.loader.exec_module(installer)
 
 
 class InstallTests(unittest.TestCase):
-    def test_post_install_guidance_covers_both_chat_routes(self):
+    def test_install_output_and_reader_guides_in_both_languages(self):
         cases = (
-            ('en', 'README.md', 'in this chat', 'long-term goal',
-             'open a new chat in the project', 'Build a fleet for my project'),
-            ('zh', 'README.zh-CN.md', '当前会话能读到', '长期目标',
-             '在项目里开新会话', '给我的项目搭一支舰队'),
+            ('en', 'README.md', 'Build a fleet for my project',
+             'Installed 18 skill entries ({} files); language=en; host=all.',
+             'If an AI coding chat already has this project open, ask it to read the installed fleet-setup skill '
+             'and to ask about your long-term goal if you haven’t shared it. Otherwise, open a new chat in this '
+             'project and send the prompt from “Build a fleet for my project” in the handbook README.'),
+            ('zh', 'README.zh-CN.md', '给我的项目搭一支舰队',
+             '已安装 18 个技能入口（写入 {} 个文件）；语言=zh；宿主=all。',
+             '如果你已经在 AI 编程对话里打开了这个项目，就让 AI 读一下已安装的 fleet-setup 技能。'
+             '要是你还没说过项目的长期目标，就让它接着问你。没有这样的对话，就在这个项目里开个新对话，'
+             '把手册 README 中“给我的项目搭一支舰队”那段提示词发给 AI。'),
         )
-        agents = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
-        for lang, readme, current, goal, new_chat, prompt in cases:
+        for lang, readme, prompt, summary, guidance in cases:
             with self.subTest(lang=lang), temporary_directory() as project:
                 run = subprocess.run(
                     [sys.executable, '-B', str(ROOT / 'install.py'), '--lang', lang,
-                     '--host', 'agents', '--project', project],
+                     '--host', 'all', '--project', project],
                     capture_output=True, text=True, encoding='utf-8', timeout=10)
                 self.assertEqual(run.returncode, 0, run.stderr)
+                written = sum(path.is_file() for path in Path(project).rglob('*'))
+                self.assertEqual(run.stdout.splitlines(), [summary.format(written), guidance])
                 guide = (ROOT / 'install' / readme).read_text(encoding='utf-8')
-                for source, text in (('installer', run.stdout.splitlines()[-1]),
-                                     ('install guide', guide), ('agent instructions', agents)):
-                    with self.subTest(source=source):
-                        line = next((line for line in text.splitlines() if new_chat in line), '')
-                        same_chat, separator, fallback = line.partition(new_chat)
-                        self.assertTrue(separator)
-                        for term in (current, 'fleet-setup', goal):
-                            self.assertIn(term, same_chat)
-                        self.assertIn(prompt, fallback)
-                        self.assertIn('README', fallback)
+                link = f"[{prompt}](../{readme}#{prompt.lower().replace(' ', '-')})"
+                self.assertIn(guidance.replace(prompt, link), guide)
+
+    def test_agent_guidance_uses_the_current_chat_when_it_can_read_the_project(self):
+        agents = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
+        for current, goal, new_chat, prompt in (
+            ('If you can read the project in this chat', 'long-term goal',
+             'open a new chat in the project', 'Build a fleet for my project'),
+            ('如果当前会话能读到项目', '长期目标', '在项目里开新会话', '给我的项目搭一支舰队'),
+        ):
+            with self.subTest(current=current):
+                line = next((line for line in agents.splitlines() if current in line), '')
+                same_chat, separator, fallback = line.partition(new_chat)
+                self.assertTrue(separator)
+                self.assertIn('fleet-setup', same_chat)
+                self.assertIn(goal, same_chat)
+                self.assertIn(prompt, fallback)
+                self.assertIn('README', fallback)
 
     def test_chinese_cli_stdout_is_utf8_without_encoding_overrides(self):
         env = os.environ.copy()

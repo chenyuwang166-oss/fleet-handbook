@@ -90,6 +90,19 @@ class DailyTests(unittest.TestCase):
     def path(self, name='deliveries/issues-2026-11-20.md'):
         return self.project / 'fleet' / name
 
+    def test_guides_require_an_approved_schedule_and_use_the_agreed_since_time(self):
+        for entry, trigger, since in (
+            ('SKILL.md', 'When the human asks, or on a schedule the human has approved,',
+             'add `--since` set to the agreed UTC time (for example `2026-11-20T00:00:00Z`)'),
+            ('SKILL.zh.md', '人让你查，或者到了人同意的定时检查时间，',
+             '加上 `--since`，填入约定的 UTC 时间（例如 `2026-11-20T00:00:00Z`）'),
+        ):
+            with self.subTest(entry=entry):
+                guide = (SCRIPT.parent.parent / entry).read_text(encoding='utf-8')
+                section = guide.split('## 2.', 1)[1].split('## 3.', 1)[0]
+                self.assertIn(trigger, section)
+                self.assertIn(since, section)
+
     def test_documented_command_reads_the_target_project_from_the_package_root(self):
         project = self.project / 'Issue queue'
         project.mkdir()

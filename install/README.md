@@ -14,7 +14,7 @@ The handbook is cloned into your home directory, and the skills are installed in
 
 The installer writes only skill files. It does not modify project instructions. Existing identical skill files are left alone; different files stop the install before any writes. Preserve or move the existing skill directory yourself before switching language or updating. The installer does not delete reader files.
 
-If the AI can read your project in this chat, have it read the installed fleet-setup skill and ask about your long-term goal if you haven’t shared it yet. Otherwise, open a new chat in the project and send the prompt from [Build a fleet for my project](../README.md#build-a-fleet-for-my-project) in the handbook README. Tell the AI who is working on the project now and what materials you have. Ask it to show you a table of roles and an org chart that includes you. Once you have looked over the roles, choose a decision you need to make now and give the fleet its first assignment.
+If an AI coding chat already has this project open, ask it to read the installed fleet-setup skill and to ask about your long-term goal if you haven’t shared it. Otherwise, open a new chat in this project and send the prompt from “[Build a fleet for my project](../README.md#build-a-fleet-for-my-project)” in the handbook README. Tell the AI who is working on the project now and what materials you have. Ask it to show you a table of roles and an org chart that includes you. Once you have looked over the roles, choose a decision you need to make now and give the fleet its first assignment.
 
 See [TESTING.md](../TESTING.md) for tested workflows and results.
 
