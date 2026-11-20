@@ -125,6 +125,138 @@ class SkillStructureTests(unittest.TestCase):
                     self.assertTrue(any(f'`{output}`' in line and wording in line
                                         for line in guide.splitlines()))
 
+    def assert_line_contains(self, path, anchor, *phrases):
+        lines = (ROOT / path).read_text(encoding='utf-8').splitlines()
+        with self.subTest(path=path, anchor=anchor):
+            line = next((line for line in lines if anchor in line), '')
+            self.assertIn(anchor, line)
+            for phrase in phrases:
+                self.assertIn(phrase, line)
+
+    def test_setup_waits_after_the_decision_question_and_the_full_first_brief(self):
+        for entry, examples, chores, wait, full_brief, revise, approval in (
+            ('SKILL.md', 'use their project materials to ask “Should we …?” or “Which option should we choose?”',
+             'Leave bug fixes, extra tests and documentation cleanup out of the examples.',
+             "Stop here and wait for the human's reply.",
+             'Show the entire brief to the human and ask them to reply “Go ahead” or say what to change.',
+             'repeat step 2, stopping again for their reply',
+             'Assign the work only after the human replies “Go ahead” to the current brief.'),
+            ('SKILL.zh.md', '从项目自己的材料里找，只举“要不要……”或“……选哪一个”这类决定',
+             '别拿修 bug、补测试、整理文档当例子。', '问完就停下，等人回复。',
+             '把整张任务书给人看，请人回“照做”或指出要改哪里。', '再按第 2 步把整张给人看，停下等人确认',
+             '人对这一版任务书回了“照做”，才派活。'),
+        ):
+            with self.subTest(entry=entry):
+                guide = (ROOT / 'skills/fleet-setup' / entry).read_text(encoding='utf-8')
+                lines = [line for line in guide.splitlines() if line.strip()]
+                start = next((i for i, line in enumerate(lines) if examples in line), None)
+                self.assertIsNotNone(start, examples)
+                decision, brief, dispatch = lines[start:start + 3]
+                self.assertTrue(decision.startswith('1. '))
+                self.assertIn(chores, decision)
+                self.assertIn(wait, decision)
+                self.assertTrue(brief.startswith('2. '))
+                self.assertIn('fleet-taskbook', brief)
+                self.assertIn(full_brief, brief)
+                self.assertIn(wait, brief)
+                self.assertTrue(dispatch.startswith('3. '))
+                self.assertIn(revise, dispatch)
+                self.assertIn(approval, dispatch)
+
+    def test_agent_step_five_waits_for_both_human_replies(self):
+        guide = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
+        for wait, approval in (
+            ("Stop here and wait for the human's reply.",
+             'Assign the work only after the human replies “Go ahead” to the current brief.'),
+            ('问完就停下，等人回复。', '人对这一版任务书回了“照做”，才派活。'),
+        ):
+            with self.subTest(wait=wait):
+                step = next((line for line in guide.splitlines() if line.startswith('5. ') and wait in line), '')
+                decision, tool, brief = step.partition('fleet-taskbook')
+                self.assertEqual(tool, 'fleet-taskbook')
+                self.assertIn(wait, decision)
+                self.assertIn(wait, brief)
+                self.assertIn(approval, brief)
+
+    def test_dispatch_checks_approval_for_the_first_brief_and_reserved_steps(self):
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.md', 'Read root `AGENTS.md`',
+            'Before dispatching the first brief', 'approved that specific step before assigning it',
+            '“Go ahead” in this conversation', 'dated record in the brief naming the person',
+            'show the human the full brief', 'stop and wait for their reply',
+            "Routine assignments already authorized by the project's approval table can proceed.")
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.zh.md', '先读项目根目录 `AGENTS.md`',
+            '派第一单前', '派那一步前就确认人批了这一步', '这次对话里人回的“照做”',
+            '任务书里记的批准人和日期', '把整张任务书给人看', '停下等人回复',
+            '审批流已经授权的例行派活照常派。')
+
+    def test_reviews_trace_claims_and_log_unsourced_items_as_failed(self):
+        for brief, entry, review, claims, decision, row, check, rule in (
+            ('en/task-brief.md', 'SKILL.md', 'Write a separate review report',
+             ('environment, platform, version, number', 'what was counted, whether duplicates were removed',
+              'which table it came from', 'who owns something', 'to the original materials'),
+             ('“Unsourced claim”', 'fail the item and return it to the author to fix'),
+             '| The test log lists every platform named in the deliverable | Unsourced claim | Failed |',
+             'The reviewer checks the work against the source materials', 'task brief template’s “Unsourced claim” rule'),
+            ('zh/任务书.md', 'SKILL.zh.md', '审核人每单写一份报告',
+             ('环境、平台、版本、数字', '数的是什么、去没去重、取自哪张表', '这是谁的', '逐条到原材料里找出处'),
+             ('标“无出处”', '这项算不通过', '不替作者补'),
+             '| 测试记录列出了交付里提到的每个平台 | 无出处 | 不通过 |',
+             '审稿人对照原始材料核查成品', '按任务书模板里的“无出处”一项处理'),
+        ):
+            path = ROOT / 'skills/fleet-setup/templates' / brief
+            self.assert_line_contains(path, review, *claims, *decision)
+            with self.subTest(brief=brief):
+                self.assertIn(row, path.read_text(encoding='utf-8').splitlines())
+            self.assert_line_contains(ROOT / 'skills/fleet-dispatch' / entry, check, rule)
+
+    def test_roster_changes_redraw_the_org_chart_in_the_same_round(self):
+        for entry, tested, reminder, trigger, redraw, handback in (
+            ('SKILL.md', 'record the verified method and test date in the roster',
+             'Whenever the roster changes, redraw the org chart.',
+             'who a member reports to, which model fills a role or who checks the work',
+             'use fleet-chart to redraw the org chart in the same round', 'say which boxes changed'),
+            ('SKILL.zh.md', '把已核实的调用方式和试通日期写进名册', '名册改了，就重画组织图。',
+             '谁向谁汇报、哪个模型派驻到哪个岗位，或谁来验', '同一轮用 fleet-chart 重画组织图', '说清图上改了哪几格'),
+        ):
+            self.assert_line_contains(ROOT / 'skills/fleet-setup' / entry, tested, reminder)
+            self.assert_line_contains(ROOT / 'skills/fleet-chart' / entry, trigger, redraw, handback)
+
+    def test_dispatch_stops_on_an_unrecognized_reasoning_level(self):
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.md', 'If the tool offers no choice, use its default.',
+            'reports an error or rejects the assignment', 'stop and tell the human',
+            'which level names its help or error message lists', 'Update the brief before dispatching again.',
+            'Never silently switch to the default.')
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.zh.md', '工具不让选就用工具默认。',
+            '不认任务书写的档位名而报错或退单，就停下来', '查工具的帮助或报错信息',
+            '把它认哪些档位名告诉人', '改好任务书再派，不悄悄换成默认档。')
+
+    def test_first_cli_assignment_checks_input_and_delivery_access(self):
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.md', "Before a command-line member's first assignment",
+            'read the inputs named in the brief', 'write a small test file in the delivery directory',
+            'from its own environment', 'copy the inputs into a working directory it can read',
+            'fix write access', 'as blocked and exclude it from delivery failures')
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.zh.md', '第一次给命令行成员派活前',
+            '在自己的环境里读一遍任务书点名的输入', '到交付目录写一个小文件试试',
+            '把输入材料复制进它读得到的工作目录', '先解决交付目录的写权限', '记为卡住，不算交付失败')
+
+    def test_cli_concurrency_uses_measured_timeouts_and_queues_assignments(self):
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.md', 'Set the timeout for the task',
+            'When several command-line members share a machine', 'time from launch to first response',
+            'once while the machine is idle and once while other assignments are running',
+            'Use those measurements to set the timeout.', 'two or three assignments at a time',
+            'queue the rest without resending the same assignment')
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.zh.md', '按任务定超时',
+            '同一台机器上同时跑几个命令行成员时', '从启动到回第一句', '机器空闲时和有别的单在跑时各量一次',
+            '按实测定超时', '先同时跑两三张单', '排不上的就等，不要把同一单重发')
+
     def test_relative_links(self):
         checked = 0
         for path in (ROOT / 'skills').rglob('*.md'):

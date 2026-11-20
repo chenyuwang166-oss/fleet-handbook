@@ -29,7 +29,7 @@ If the tool can save only the entire response in one file, write the deliverable
 
 Use the notes file to flag problems with this brief or suggest another approach. If you believe the brief should not be followed, explain why there. You may decline the task.
 
-Write a separate review report for each task. Record the actual review date, the overall conclusion and all the checks in one results table. Keep every required change in that table, including any without a category. Use the example format below with this task’s date, checks and results. Enter one issue category per row, copying its short name from the opportunity log. Label both passing and failing checks whenever the category applies and was actually checked. Leave the category blank for checks that were skipped or did not apply.
+Write a separate review report for each task. Record the actual review date, the overall conclusion and all the checks in one results table. Keep every required change in that table, including any without a category. Trace each claim about an environment, platform, version, number (what was counted, whether duplicates were removed and which table it came from) or who owns something to the original materials. If you cannot find a source, mark it “Unsourced claim”, fail the item and return it to the author to fix. Use the example format below with this task’s date, checks and results. Enter one issue category per row, copying its short name from the opportunity log. Label both passing and failing checks whenever the category applies and was actually checked. Leave the category blank for checks that were skipped or did not apply.
 
 ```markdown
 Review date: YYYY-MM-DD
@@ -39,4 +39,5 @@ Conclusion: Failed
 | --- | --- | --- |
 | Delivery contains only the finished work | Notes in delivery | Passed |
 | Evidence labels match the source | Evidence mislabeled | Failed |
+| The test log lists every platform named in the deliverable | Unsourced claim | Failed |
 ```
