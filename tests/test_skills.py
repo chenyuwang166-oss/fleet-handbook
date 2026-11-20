@@ -135,13 +135,13 @@ class SkillStructureTests(unittest.TestCase):
 
     def test_setup_waits_after_the_decision_question_and_the_full_first_brief(self):
         for entry, examples, chores, wait, full_brief, revise, approval in (
-            ('SKILL.md', 'use their project materials to ask “Should we …?” or “Which option should we choose?”',
+            ('SKILL.md', 'ask one open question from their project about a choice someone is waiting on, and leave that choice to them.',
              'Leave bug fixes, extra tests and documentation cleanup out of the examples, and don\'t dress one up as a question such as “Should we fix this bug?”',
              "Stop here and wait for the human's reply.",
              'Show the entire brief to the human and ask them to reply “Go ahead” or say what to change.',
              'repeat step 2, stopping again for their reply',
              'Assign the work only after the human replies “Go ahead” to the current brief.'),
-            ('SKILL.zh.md', '从项目自己的材料里找，只举“要不要……”或“……选哪一个”这类决定',
+            ('SKILL.zh.md', '要举例，就从项目里找一件有人在等结果的取舍，问人一个开放的问题，选哪个留给人定。',
              '别拿修 bug、补测试、整理文档当例子，也别把这类活改问成“要不要修这个 bug”来充数。', '问完就停下，等人回复。',
              '把整张任务书给人看，请人回“照做”或指出要改哪里。', '再按第 2 步把整张给人看，停下等人确认',
              '人对这一版任务书回了“照做”，才派活。'),
@@ -184,12 +184,13 @@ class SkillStructureTests(unittest.TestCase):
             'Before dispatching the first brief', 'approved that specific step before assigning it',
             '“Go ahead” in this conversation', "the brief's “Human approval” line, which names who approved",
             'show the human the full brief', 'stop and wait for their reply',
-            "Routine assignments already authorized by the project's approval table can proceed.")
+            "This check covers only the first brief and any step a brief reserves for the human; routine assignments "
+            "already authorized by the project's approval table proceed without it.")
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.zh.md', '先读项目根目录 `AGENTS.md`',
             '派第一单前', '派那一步前就确认人批了这一步', '这次对话里人回的“照做”',
             '任务书“人批准”一栏里记的批准人和日期', '把整张任务书给人看', '停下等人回复',
-            '审批流已经授权的例行派活照常派。')
+            '这道检查只管第一单和任务书写明由人拍板的步骤；审批流已经授权的例行派活不过这道检查，照常派。')
 
     def test_brief_template_records_human_approval(self):
         for template, field in (('skills/fleet-setup/templates/zh/任务书.md', '- 人批准：〔待定：'),
