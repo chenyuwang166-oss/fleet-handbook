@@ -203,6 +203,27 @@ class SkillStructureTests(unittest.TestCase):
         self.assert_line_contains('skills/fleet-setup/SKILL.md', 'Assign the work only after the human replies',
                                   "Record who approved it and when in the brief's “Human approval” line.")
 
+    def test_brief_awaiting_approval_is_not_started_even_by_the_project_manager(self):
+        for template, field in (('skills/fleet-setup/templates/zh/任务书.md', '待人批的任务书不派活，也不自己动手做'),
+                                ('skills/fleet-setup/templates/en/task-brief.md',
+                                 "Don't assign or start work on a brief awaiting approval, including work you would do yourself")):
+            with self.subTest(template=template):
+                self.assertIn(field, (ROOT / template).read_text(encoding='utf-8'))
+        self.assert_line_contains('skills/fleet-taskbook/SKILL.zh.md', '“人批准”一栏先写“待人批”',
+                                  '停下等人回“照做”', '人回之前不派活，也不自己动手做', '要由项目经理自己写的单也一样')
+        self.assert_line_contains('skills/fleet-taskbook/SKILL.md', 'write “Awaiting approval” in the Human approval line',
+                                  'stop until they reply “Go ahead”', "don't assign the work or start it yourself",
+                                  'even when you are the only provider')
+        self.assert_line_contains('skills/fleet-setup/SKILL.zh.md', '2. 人选好后', '人回之前不派活，也不自己动手做。')
+        self.assert_line_contains('skills/fleet-setup/SKILL.md', '2. Once they choose',
+                                  "Until they reply, don't assign the work or start it yourself.")
+
+    def test_review_report_lists_each_claim_with_its_source_line(self):
+        self.assert_line_contains('skills/fleet-setup/templates/zh/任务书.md', '审核人每单写一份报告',
+                                  '在审核报告里逐条列出，每条写出处的文件和行')
+        self.assert_line_contains('skills/fleet-setup/templates/en/task-brief.md', 'Write a separate review report',
+                                  'list each claim in the review report with the file and line it came from')
+
     def test_reviews_trace_claims_and_log_unsourced_items_as_failed(self):
         for brief, entry, review, claims, decision, row, check, rule in (
             ('en/task-brief.md', 'SKILL.md', 'Write a separate review report',

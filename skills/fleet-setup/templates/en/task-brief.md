@@ -4,7 +4,7 @@ Read root AGENTS.md and fleet/principles.md first; work from the project root.
 
 - Assigned to: 〔待定：Role, and the model provider assigned to it in the roster〕
 - Reasoning level: 〔待定：The tool's level name, such as high; write “Tool default” if the tool offers no choice. Default to high; a review uses at least the writer's level; give a one-sentence reason for any lower level〕
-- Human approval: 〔待定：For the first brief, or a step below that the human decides, write who replied “Go ahead” and on what date; write “Awaiting approval” until then〕
+- Human approval: 〔待定：For the first brief, or a step below that the human decides, write who replied “Go ahead” and on what date; write “Awaiting approval” until then. Don't assign or start work on a brief awaiting approval, including work you would do yourself〕
 
 ## Purpose
 
@@ -30,7 +30,7 @@ If the tool can save only the entire response in one file, write the deliverable
 
 Use the notes file to flag problems with this brief or suggest another approach. If you believe the brief should not be followed, explain why there. You may decline the task.
 
-Write a separate review report for each task. Record the actual review date, the overall conclusion and all the checks in one results table. Keep every required change in that table, including any without a category. Trace each claim about an environment, platform, version, number (what was counted, whether duplicates were removed and which table it came from) or who owns something to the original materials. If you cannot find a source, mark it “Unsourced claim”, fail the item and return it to the author to fix. Use the example format below with this task’s date, checks and results. Enter one issue category per row, copying its short name from the opportunity log. Label both passing and failing checks whenever the category applies and was actually checked. Leave the category blank for checks that were skipped or did not apply.
+Write a separate review report for each task. Record the actual review date, the overall conclusion and all the checks in one results table. Keep every required change in that table, including any without a category. Trace each claim about an environment, platform, version, number (what was counted, whether duplicates were removed and which table it came from) or who owns something to the original materials, and list each claim in the review report with the file and line it came from. If you cannot find a source, mark it “Unsourced claim”, fail the item and return it to the author to fix. Use the example format below with this task’s date, checks and results. Enter one issue category per row, copying its short name from the opportunity log. Label both passing and failing checks whenever the category applies and was actually checked. Leave the category blank for checks that were skipped or did not apply.
 
 ```markdown
 Review date: YYYY-MM-DD
