@@ -5,6 +5,7 @@ from io import StringIO
 import json
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -88,6 +89,29 @@ class DailyTests(unittest.TestCase):
 
     def path(self, name='deliveries/issues-2026-11-20.md'):
         return self.project / 'fleet' / name
+
+    def test_documented_command_reads_the_target_project_from_the_package_root(self):
+        project = self.project / 'Issue queue'
+        project.mkdir()
+        for entry, lang, placeholder, root_hint in (
+            ('SKILL.md', 'en', '<project-directory>', 'skill package root'),
+            ('SKILL.zh.md', 'zh', '<项目目录>', '技能包根目录'),
+        ):
+            with self.subTest(lang=lang):
+                guide = (SCRIPT.parent.parent / entry).read_text(encoding='utf-8')
+                section = guide.split('## 2.', 1)[1].split('## 3.', 1)[0]
+                self.assertIn(root_hint, section)
+                example = re.search(r'^python .+$', section, re.M)[0]
+                command = shlex.split(example.replace(placeholder, project.as_posix()))
+                self.assertEqual(command[:3], ['python', '-X', 'utf8'])
+                self.assertEqual(ROOT / command[3], SCRIPT)
+                self.assertEqual(command[4:], ['--project', project.as_posix(), '--lang', lang])
+                with redirect_stdout(StringIO()) as output:
+                    self.assertEqual(daily.main(command[4:]), 0)
+                daily_list = Path(output.getvalue().strip())
+                self.assertEqual(daily_list.parent, project / 'fleet' / ('deliveries' if lang == 'en' else '交付'))
+                self.assertTrue(daily_list.is_file())
+                self.assertEqual(self.subprocess.call_args.kwargs['cwd'], project)
 
     def test_paged_issues_and_comments_include_closed_history_and_never_read_prs(self):
         first = post(comments=2)
@@ -255,6 +279,29 @@ class DailyTests(unittest.TestCase):
             self.subprocess.assert_called_once()
             self.assertNotIn('login', self.subprocess.call_args.args[0])
             self.assertFalse(self.path().exists())
+
+    def test_non_json_response_reports_the_parse_error(self):
+        self.subprocess.side_effect = None
+        self.subprocess.return_value = subprocess.CompletedProcess([], 0, '<html>Unavailable</html>', '')
+        self.assertEqual(self.run_reader(), 1)
+        self.assertIn('检查未完成', self.stderr.getvalue())
+        self.assertIn('Expecting value: line 1 column 1', self.stderr.getvalue())
+        self.assertFalse(self.path().exists())
+
+    def test_rate_limit_reports_a_read_failure(self):
+        self.subprocess.side_effect = None
+        self.subprocess.return_value = subprocess.CompletedProcess([], 1, '', 'gh: API rate limit exceeded (HTTP 403)')
+        self.assertEqual(self.run_reader(), 1)
+        self.assertIn('rate limit', self.stderr.getvalue())
+        self.assertIn('限额', self.stderr.getvalue())
+        self.assertFalse(self.path().exists())
+
+    def test_future_since_reports_the_invalid_start_time(self):
+        self.assertEqual(self.run_reader(END, '--since', '2026-11-21T00:00:00Z'), 1)
+        self.assertIn('Starting time is in the future', self.stderr.getvalue())
+        self.assertIn('起点时间在未来', self.stderr.getvalue())
+        self.assertFalse(self.api.calls)
+        self.assertFalse(self.path().exists())
 
     def test_untrusted_title_is_quoted_and_never_used_in_gh_arguments(self):
         issue = post()

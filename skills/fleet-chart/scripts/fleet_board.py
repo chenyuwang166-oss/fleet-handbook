@@ -270,14 +270,16 @@ def plain_evidence(text):
     def unwrap(match):
         if match['code'] is not None:
             return match['code']
-        return plain_evidence(match['stars'] or match['underscores'])
+        return plain_evidence(match['strong'] or match['italic'] or match['underscores'])
 
-    # A single asterisk between digits is a multiplication sign at either end.
-    not_multiplication = r'(?!(?<=\d)\*\d)'
+    # Between digits, a single star is multiplication. At the end of italics
+    # it may sit immediately before a new bold span, as in *one***two**.
+    single_star = r'(?:(?<!\d)\*|\*(?!\d))'
     return re.sub(
         r'(?<!`)(`+)(?!`)(?P<code>.+?)(?<!`)\1(?!`)'
-        rf'|{not_multiplication}(\*{{1,3}})(?![\s*])(?P<stars>.+?)(?<!\s){not_multiplication}\3'
-        r'|(?<!\w)(_{1,3})(?!\s)(?P<underscores>.+?)(?<!\s)\5(?!\w)',
+        r'|(?P<bold_marks>\*{2,3})(?![\s*])(?P<strong>.+?)(?<!\s)(?P=bold_marks)'
+        rf'|{single_star}(?![\s*])(?P<italic>.+?)(?<![\s*]){single_star}(?=\*\*|[^*]|$)'
+        r'|(?<!\w)(?P<under_marks>_{1,3})(?!\s)(?P<underscores>.+?)(?<!\s)(?P=under_marks)(?!\w)',
         unwrap, text)
 
 

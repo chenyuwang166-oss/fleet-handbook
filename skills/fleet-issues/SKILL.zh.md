@@ -37,10 +37,10 @@ description: 试用。开源仓库收到 issue 或评论，需要拟答或派人
 
 ## 2. 接住新 issue 和新评论
 
-每天一次，或人说“看看新 issue”时，先核实当前项目对应的 GitHub 仓库，再从项目根目录运行已安装的脚本（装在 `.claude/skills/` 就换成那个路径）：
+每天一次，或人说“看看新 issue”时，先核实要检查哪个 GitHub 仓库。从技能包根目录运行下面的命令，把“项目目录”换成该仓库在本机的路径。
 
 ```bash
-python .agents/skills/fleet-issues/scripts/fleet_issues_daily.py --project . --lang zh
+python -X utf8 skills/fleet-issues/scripts/fleet_issues_daily.py --project "<项目目录>" --lang zh
 ```
 
 脚本读取所有状态的 issue，包括已关闭 issue 上的新评论；讨论区已启用且可读时，也收帖子、评论和楼中楼回复。新条目按本地日期追加到 `fleet/交付/议题清单-YYYY-MM-DD.md`，完整读完的来源把 UTC 检查点记入 `fleet/议题检查.sqlite3`。首次读取全部可用历史。历史太多时，请人定起点，按约定时间加上如 `--since 2026-11-20T00:00:00Z`，把更早的材料记为未覆盖。重跑保留已填草稿；已审批版本按上文单独留存。

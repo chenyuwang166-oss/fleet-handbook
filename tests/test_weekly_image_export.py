@@ -9,6 +9,15 @@ from test_fleet_weekly import Page, SCRIPT, project_records
 
 
 class WeeklyImageExportTests(unittest.TestCase):
+    def test_guides_show_the_download_filename_in_field_order(self):
+        for entry, pattern in (
+            ('SKILL.md', 'fleet-weekly-<project-folder>-<language>-<week-ending-date>.png'),
+            ('SKILL.zh.md', 'fleet-weekly-<项目文件夹名>-<语言>-<周报截止日期>.png'),
+        ):
+            with self.subTest(entry=entry):
+                guide = (SCRIPT.parents[1] / entry).read_text(encoding='utf-8')
+                self.assertIn(f'`{pattern}`', guide)
+
     def test_download_name_and_mobile_hint_for_both_languages(self):
         for lang, hint in [('en', 'On a phone, press and hold the image to save it.'), ('zh', '长按')]:
             with self.subTest(lang=lang), temporary_directory() as directory:

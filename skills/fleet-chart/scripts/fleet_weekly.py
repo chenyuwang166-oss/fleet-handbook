@@ -401,21 +401,10 @@ def collect(project, lang=None, today=None):
                 continue
             break
     card = board.read(project / 'AGENTS.md', project)
-    waiting, _ = board.waiting_partition(card, end)
+    waiting = board.waiting_records(card, end)
     has_section = bool(re.search(r'^##\s+(?:等我定|Decisions needed)\s*$', observed_text(card), re.M | re.I))
-    pending, undated_count = 0, 0
-    for item in waiting:
-        match = re.match(r'^[\[（(]?(\d{4}-\d{2}-\d{2})', item['raw'])
-        if not match or board.written_date(match[1]) is None:
-            undated_count += 1
-        elif item['days'] is not None and 0 <= item['days'] <= 6:
-            pending += 1
-    # Keep confirmed contributions even when incomplete records make the exact
-    # total unknown. Do not reinterpret the existing None/zero semantics.
-    questions_at_least = pending
-    undated = undated_count > 0
-    if undated:
-        pending = None
+    undated_count = sum(item['date'] is None for item in waiting)
+    pending_this_week = sum(1 for item in waiting if item['date'] and start <= item['date'] <= end)
     decided, incomplete_count, decision_source = 0, 0, None
     trials, trial_conflicts = [], []
     trial_missing = []
@@ -441,26 +430,23 @@ def collect(project, lang=None, today=None):
             else:
                 decided += 1
         break
-    questions_at_least += decided
-    incomplete = incomplete_count > 0
-    if incomplete:
-        decided = None
     questions_available = bool(decision_source or has_section)
-    questions = decided + pending if questions_available and decided is not None and pending is not None else None
-    if not questions_available:
-        decided = pending = None
-        questions_at_least = 0
+    questions_at_least = decided + pending_this_week if questions_available else 0
+    questions_excluded = undated_count + incomplete_count
+    questions = questions_at_least if questions_available and not questions_excluded else None
+    if incomplete_count or not questions_available:
+        decided = None
     return dict(language=language, start=start, end=end, project=clean(project_name(project, card), project, language),
                 completed=len(done) or None, first_pass=ratio, issues=issues, questions=questions,
-                questions_at_least=questions_at_least, questions_excluded=undated_count + incomplete_count,
-                decided=decided, pending=pending, questions_available=questions_available,
-                decision_source=decision_source, incomplete_decisions=incomplete, first_sources=hint_sources,
+                questions_at_least=questions_at_least, questions_excluded=questions_excluded,
+                decided=decided, pending=len(waiting), questions_available=questions_available,
+                decision_source=decision_source, incomplete_decisions=bool(incomplete_count), first_sources=hint_sources,
                 incomplete_decision_count=incomplete_count, undated_question_count=undated_count,
                 models=model_count(rows), roster=roster_path, reports=reports, trials=trials, trial_conflicts=trial_conflicts,
                 trial_missing=trial_missing,
                 file_time=any(report['fallback'] for task in tasks for report in task['reports']),
                 completed_files=[report['file'] for _, report in done],
-                issue_unknown=sum(value is None for value in issue_values), undated_questions=undated,
+                issue_unknown=sum(value is None for value in issue_values), undated_questions=bool(undated_count),
                 brief_dirs=sorted({Path(task['file']).parts[0] for task in tasks}),
                 review_dirs=sorted({Path(report['file']).parts[0] for task in tasks for report in task['reports']}),
                 waiting_heading=next((heading for heading in ('等我定', 'Decisions needed') if re.search(
@@ -543,13 +529,16 @@ def render(project, lang=None, today=None):
                    folder + '。本周完成的单中，首审明确通过的单数 ÷ 完成单数。',
                    review_source + '：只数未通过审核的必改问题；优先结果表不通过行，否则数必修项，排除建议，每份报告只计一次。',
                    ('fleet/' + data['decision_source'] if data['decision_source'] else '决定记录（未找到）') +
-                   '：本周“谁定”明确含人的条目；加 AGENTS.md「' + data['waiting_heading'] + '」本周新记、仍在等的条目。']
+                   ' 中本周由人作决定的条目，加上 AGENTS.md「' + data['waiting_heading'] + '」中行首日期在本周的待办。'
+                   '目前还在等你的件数按看板列出的全部待办计算，包括以后到期、跨周和缺有效日期的条目。']
     else:
         sources = [folder + '. Count each task once if its deliverable exists and its latest review passed this week. Exclude tasks whose notes report incomplete or blocked work on the first line.',
                    folder + '. Of the tasks counted as complete this week, the percentage that explicitly passed on the first review.',
                    'Review reports in ' + review_source + ': required changes in rejected reviews only; use failed result rows, otherwise mandatory items; exclude suggestions and count each report once.',
                    ('fleet/' + data['decision_source'] if data['decision_source'] else 'Decision log (not found)') +
-                   ': entries explicitly decided by a human this week, plus new requests still pending in AGENTS.md “' + data['waiting_heading'] + '”.']
+                   ' entries decided by a human this week, plus open requests in AGENTS.md “' + data['waiting_heading'] +
+                   '” whose leading date falls within the week. The current waiting count includes every request on the board, '
+                   'including future deadlines, older requests and those without a valid date.']
     if data['first_sources']:
         sources[1] += (' 显式首审链接：' if zh else ' Explicit first-review links: ') + ', '.join(data['first_sources'])
     sources[1] += (' 首审声明冲突或缺失时留空，不凭曾退回或版本名推断首审。' if zh else
@@ -558,8 +547,8 @@ def render(project, lang=None, today=None):
         sources[0] += ' 无文内日期时按交付文件时间。' if zh else ' Undated records use delivery file time.'
         sources[2] += ' 无文内日期时按交付文件时间。' if zh else ' Undated records use delivery file time.'
     if data['undated_question_count']:
-        sources[3] += (' {} 条仍在等的记录缺有效日期，未计入。'.format(data['undated_question_count']) if zh else
-                       ' {} pending request{} excluded for a missing or invalid date.'.format(
+        sources[3] += (' {} 条待办缺有效日期，未计入本周次数。'.format(data['undated_question_count']) if zh else
+                       ' {} pending request{} excluded from the weekly total for a missing or invalid date.'.format(
                            data['undated_question_count'], 's' if data['undated_question_count'] != 1 else ''))
     if data['issue_unknown']:
         sources[2] += ' 有退回报告没有可数的必改问题清单。' if zh else ' Some rejected reports lack countable required changes.'
@@ -577,30 +566,35 @@ def render(project, lang=None, today=None):
         else:
             sources[3] += ('本周尚无可确认计入的记录，卡上显示“—”，总数未知。' if zh else
                            'no countable records are confirmed for this week, so the card shows “—”; the total is unknown.')
-    unknown_questions_note = ('还没有记录' if zh else 'No records yet')
-    if data['questions_available'] and data['questions'] is None:
-        if zh:
-            unknown_questions_note = ('至少这么多；{} 条缺有效日期或谁定，没算进来' if data['questions_at_least'] else
-                                      '{} 条缺有效日期或谁定，没算进来，总数不知道').format(data['questions_excluded'])
+    if data['questions'] is not None:
+        if data['questions'] == 0:
+            questions_note = '这周没有提问记录' if zh else 'No questions recorded this week'
         else:
-            unknown_questions_note = ('At least this many; {} left out: no valid date or unclear decision maker' if data['questions_at_least'] else
-                                      'Total unknown; {} left out: no valid date or unclear decision maker').format(data['questions_excluded'])
+            questions_note = ('这周你定了 {} 件' if zh else 'You decided {} this week').format(data['decided'])
+    elif data['questions_available']:
+        if zh:
+            questions_note = ('至少这么多；{} 条缺有效日期或谁定，没算进来' if data['questions_at_least'] else
+                              '{} 条缺有效日期或谁定，没算进来，总数不知道').format(data['questions_excluded'])
+        else:
+            questions_note = ('At least this many; {} left out: no valid date or unclear decision maker' if data['questions_at_least'] else
+                              'Total unknown; {} left out: no valid date or unclear decision maker').format(data['questions_excluded'])
+    else:
+        questions_note = '本周次数还没有记录' if zh else 'No records yet for the weekly total'
+    questions_note += ('。看板上有 {} 件在等你。' if zh else '. Your board shows {} still waiting for you.').format(data['pending'])
     if zh:
         notes = ['这周审核通过的单' if data['completed'] is not None else '这周还没有审核通过的单',
                  '第一次审核就通过的，占审核通过单的比例' if data['first_pass'] is not None else
                  ('还缺第一次审核的记录，暂算不了比例' if data['completed'] else '还没有审核通过的单，暂算不了比例'),
                  '这周审核退回时列出的必改问题条数' if data['issues'] is not None else
                  ('退回记录没写清哪些必须改，暂算不全' if data['reports'] else '这周还没有审核记录'),
-                 ('这周没问你' if data['questions'] == 0 else '你定了 {} 件，还有 {} 件在等你'.format(data['decided'], data['pending']))
-                 if data['questions'] is not None else unknown_questions_note]
+                 questions_note]
     else:
         notes = ['Tasks that passed review this week' if data['completed'] is not None else 'No tasks passed review this week',
                  'First-review passes as a share of all tasks that passed review' if data['first_pass'] is not None else
                  ('The first review is not recorded, so the rate is unknown' if data['completed'] else 'No passed tasks yet, so there is no rate to show'),
                  'Required changes listed in rejected reviews this week' if data['issues'] is not None else
                  ('Rejected reviews do not clearly identify required changes' if data['reports'] else 'No review records for this week'),
-                 ('No questions for you this week' if data['questions'] == 0 else 'You decided {}; {} still waiting for you'.format(data['decided'], data['pending']))
-                 if data['questions'] is not None else unknown_questions_note]
+                 questions_note]
     asked = str(data['questions']) if data['questions'] is not None else (
         '≥{}'.format(data['questions_at_least']) if data['questions_at_least'] else '—')
     values = [str(data['completed']) if data['completed'] is not None else '—',
@@ -631,7 +625,8 @@ def render(project, lang=None, today=None):
         out.append('</g>')
         y += height + 20
     y = trial_section(out, card, project, data, y)
-    footer = '按现有记录生成 · 文件变了，重新生成就更新' if zh else 'Built from existing records · Run again to refresh'
+    footer = ('按现有记录生成。再运行一次周报卡命令即可刷新。' if zh else
+              'Built from existing records. Run the weekly card command again to refresh.')
     out.append(card.svg_text(footer, 64, y + 22, size=23, fill='#686a72'))
     height = max(1350, y + 66)
     svg = '<svg xmlns="http://www.w3.org/2000/svg" id="share-card" width="1080" height="{}" viewBox="0 0 1080 {}" role="img" aria-label="{}" font-family="Noto Sans SC, Source Han Sans SC, Microsoft YaHei, Segoe UI, sans-serif">{}</svg>'.format(

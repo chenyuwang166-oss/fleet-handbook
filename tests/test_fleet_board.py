@@ -1378,6 +1378,15 @@ class BoardWordingTests(unittest.TestCase):
                 self.assertEqual(board.plain_evidence(literal), literal)
         self.assertEqual(board.plain_evidence('*cost 2*3*4* and **checked**'), 'cost 2*3*4 and checked')
 
+    def test_bold_next_to_digits_keeps_only_literal_stars(self):
+        for source, expected in (('**文字2**3', '文字23'),
+                                 ('2**3*4**5', '23*45'),
+                                 ('*one***two2**3', 'onetwo23'),
+                                 ('**one2***two*3', 'one2two3'),
+                                 ('*result **文字2**3 = 2*3*4*', 'result 文字23 = 2*3*4')):
+            with self.subTest(source=source):
+                self.assertEqual(board.plain_evidence(source), expected)
+
     def test_same_day_waiting_items_keep_their_project_card_order(self):
         for lang, words in LANGUAGES.items():
             with self.subTest(lang=lang), temporary_directory() as directory:

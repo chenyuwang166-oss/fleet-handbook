@@ -37,10 +37,10 @@ Tell people not to post secrets; they may write “I don't know” instead of in
 
 ## 2. Catch new issues and comments
 
-Once a day, or when the human asks, check that the current project is the intended GitHub repository. From its root, run the installed skill's script (use the matching path under `.claude/skills/` if installed there):
+Once a day, or when the human asks, verify which GitHub repository to check. From the skill package root, run the command below with the local path to that repository.
 
 ```bash
-python .agents/skills/fleet-issues/scripts/fleet_issues_daily.py --project . --lang en
+python -X utf8 skills/fleet-issues/scripts/fleet_issues_daily.py --project "<project-directory>" --lang en
 ```
 
 The command reads all issue states, including comments on closed issues, and discussion posts, comments and replies when Discussions is enabled and readable. It appends new entries to `fleet/deliveries/issues-YYYY-MM-DD.md` by local date and records successful UTC checkpoints in `fleet/issue-check.sqlite3`. The first check covers the available history. If the human chooses a later starting point, add `--since 2026-11-20T00:00:00Z` with the agreed time and note the older material outside scope. Reruns preserve existing drafts. Keep an approved version separately as described above.

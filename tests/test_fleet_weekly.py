@@ -166,10 +166,12 @@ class WeeklyMetricTests(unittest.TestCase):
                 project = Path(directory)
                 result = weekly.collect(project, lang=lang, today=TODAY)
                 self.assertEqual(result['language'], lang)
-                for metric in ('completed', 'first_pass', 'issues', 'questions', 'decided', 'pending', 'models'):
+                for metric in ('completed', 'first_pass', 'issues', 'questions', 'decided', 'models'):
                     self.assertIsNone(result[metric], metric)
+                self.assertEqual(result['pending'], 0)
                 page = weekly.render(project, lang=lang, today=TODAY)
                 parsed = Page(page)
+                self.assertIn('0 件在等你' if lang == 'zh' else '0 still waiting for you', parsed.text_in('metric-questions'))
                 self.assertIn('—', parsed.text_in('share-card'))
                 for metric in ('completed', 'first-pass', 'issues', 'questions'):
                     text = parsed.text_in('metric-' + metric)
@@ -255,7 +257,7 @@ class WeeklyMetricTests(unittest.TestCase):
                 self.assertEqual(result['completed'], 2)
                 self.assertEqual(result['first_pass'], 100)
                 self.assertEqual(result['issues'], 2)
-                self.assertEqual(result['pending'], 2)
+                self.assertEqual(result['pending'], 4)
                 self.assertEqual(result['decided'], 2)
                 self.assertEqual(result['questions'], 4)
                 page = weekly.render(project, lang=lang, today=TODAY)
@@ -529,6 +531,26 @@ class WeeklyMetricTests(unittest.TestCase):
                       '- 2026-11-10 Old question.\n- 2026-11-18 Future question.\n'.format(words['waiting']))
                 self.assertEqual(weekly.collect(project, lang=lang, today=TODAY)['questions'], 0)
 
+    def test_future_deadline_counts_on_both_pages_without_adding_a_question_this_week(self):
+        today = date(2026, 11, 20)
+        for lang, words in WORDS.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                project_records(project, lang, '- 2026-11-27 Approve the next version.\n- ' + words['none'])
+                board_page = Page(weekly.board.render(project, lang=lang, today=today))
+                rows = [attrs for tag, attrs in board_page.tags
+                        if tag == 'article' and 'wait-item' in attrs.get('class', '').split()]
+                self.assertEqual(len(rows), 1)
+                self.assertIn('11-27 到期' if lang == 'zh' else 'Due Nov 27', board_page.text_in('waiting'))
+                for count in (0, 2):
+                    with self.subTest(decided=count):
+                        decision_log(project, lang, [('2026-11-16', words['human'], 'Approve a task.')] * count)
+                        result = weekly.collect(project, lang=lang, today=today)
+                        self.assertEqual(result['pending'], len(rows))
+                        self.assertEqual(result['questions'], count)
+                        metric = Page(weekly.render(project, lang=lang, today=today)).text_in('metric-questions')
+                        self.assertIn('1 件在等你' if lang == 'zh' else '1 still waiting for you', metric)
+
     def test_explicitly_empty_waiting_is_zero_but_absent_section_is_unknown(self):
         for lang in WORDS:
             with self.subTest(lang=lang), temporary_directory() as directory:
@@ -568,8 +590,9 @@ class WeeklyMetricTests(unittest.TestCase):
                 project = Path(directory)
                 project_records(project, lang)
                 result = weekly.collect(project, lang=lang, today=TODAY)
-                for field in ('decided', 'pending', 'questions'):
+                for field in ('decided', 'questions'):
                     self.assertIsNone(result[field], field)
+                self.assertEqual(result['pending'], 0)
 
     def test_readable_empty_decision_log_and_waiting_section_are_known_zero(self):
         for lang in WORDS:
@@ -662,7 +685,7 @@ class WeeklyMetricTests(unittest.TestCase):
                 decision_log(project, lang, [('2026-11-17', WORDS[lang]['human'], 'Approve the task.')])
                 result = weekly.collect(project, lang=lang, today=TODAY)
                 self.assertEqual(result['decided'], 1)
-                self.assertIsNone(result['pending'])
+                self.assertEqual(result['pending'], 1)
                 self.assertIsNone(result['questions'])
 
     def test_decision_dates_outside_the_window_establish_zero_in_window(self):
@@ -992,6 +1015,7 @@ class WeeklyPageTests(unittest.TestCase):
                 self.assertFalse(result['questions_available'])
                 self.assertIsNone(result['questions'])
                 self.assertEqual(result['questions_at_least'], 0)
+                self.assertEqual(result['pending'], 1)
                 source = weekly.render(project, lang=lang, today=TODAY)
                 metric = re.search(r'<g id="metric-questions">(.*?)</g>', source, re.S).group(1)
                 self.assertRegex(metric, r'font-size="58"[^>]*>—</text>')
@@ -1008,12 +1032,14 @@ class WeeklyPageTests(unittest.TestCase):
                 decision_log(project, lang, [('2026-11-17', words['human'], 'Approve the task.')])
                 result = weekly.collect(project, lang=lang, today=TODAY)
                 self.assertIsNone(result['questions'])
-                self.assertIsNone(result['pending'])
+                self.assertEqual(result['pending'], 6)
                 self.assertEqual(result['decided'], 1)
                 self.assertEqual(result['questions_at_least'], 3)
                 self.assertEqual(result['questions_excluded'], 2)
                 parsed = self.assert_question_display(project, lang, '≥3', excluded=2)
                 self.assertIn('日期' if lang == 'zh' else 'date', parsed.text_in('metric-questions'))
+                self.assertIn('6 件在等你' if lang == 'zh' else '6 still waiting for you',
+                              parsed.text_in('metric-questions'))
 
     def test_missing_decision_maker_keeps_the_complete_decision_as_a_lower_bound(self):
         for lang, words in WORDS.items():
@@ -1123,7 +1149,7 @@ class WeeklyPageTests(unittest.TestCase):
                 decision_log(project, lang)
                 zero = Page(weekly.render(project, lang=lang, today=TODAY)).text_in('metric-questions')
                 if lang == 'zh':
-                    self.assertIn('这周没问你', zero)
+                    self.assertIn('这周没有提问记录', zero)
                 else:
                     self.assertRegex(zero.casefold(), r'no questions.*week|not asked.*week')
 
@@ -1161,6 +1187,15 @@ class WeeklyPageTests(unittest.TestCase):
                 self.assertFalse(any(tag == 'img' or 'onerror' in attrs for tag, attrs in Page(page).tags))
                 title = weekly.collect(project, lang=lang, today=TODAY)['project']
                 self.assertIn(html.escape(title), page)
+
+    def test_exported_card_footer_names_the_weekly_card_command(self):
+        for lang, footer in (
+            ('en', 'Built from existing records. Run the weekly card command again to refresh.'),
+            ('zh', '按现有记录生成。再运行一次周报卡命令即可刷新。'),
+        ):
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                page = Page(weekly.render(Path(directory), lang, TODAY))
+                self.assertTrue(page.text_in('share-card').endswith(footer))
 
     def test_cli_writes_beside_board_with_bilingual_filenames(self):
         for lang, words in WORDS.items():
