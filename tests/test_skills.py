@@ -227,6 +227,21 @@ class SkillStructureTests(unittest.TestCase):
         self.assert_line_contains('skills/fleet-setup/templates/en/task-brief.md', 'Write a separate review report',
                                   'list each claim in the review report with the file and line it came from')
 
+    def test_setup_round_hands_back_no_task_brief(self):
+        self.assert_line_contains('skills/fleet-setup/SKILL.zh.md', '向读者说明，以后有人接手',
+                                  '这一轮只交岗位表、组织图和接手清单，不写任务书；第一张任务书等人给了第一单再写。')
+        self.assert_line_contains('skills/fleet-setup/SKILL.md', 'Explain that when someone takes over later',
+                                  "In this round, hand back only the roster, the chart and the takeover checklist; "
+                                  "don't write any task brief until the human gives you the first assignment.")
+
+    def test_review_accepts_paraphrases_and_does_not_loop_on_one_claim(self):
+        self.assert_line_contains('skills/fleet-setup/templates/zh/任务书.md', '审核人每单写一份报告',
+                                  '意思相同的转述算有出处，引出处那一行就行，不必一字不差',
+                                  '同一条说法查了两遍还找不到出处，就标“无出处”，接着核下一条，不反复重查。')
+        self.assert_line_contains('skills/fleet-setup/templates/en/task-brief.md', 'Write a separate review report',
+                                  'A paraphrase counts as sourced: cite the line that says it, even if the wording differs.',
+                                  'If two searches find no source for a claim, mark it “Unsourced claim” and move on')
+
     def test_reviews_trace_claims_and_log_unsourced_items_as_failed(self):
         for brief, entry, review, claims, decision, row, check, rule in (
             ('en/task-brief.md', 'SKILL.md', 'Write a separate review report',
