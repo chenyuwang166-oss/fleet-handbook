@@ -40,12 +40,26 @@ class OrgCardTests(unittest.TestCase):
                 page = org.render(project, today='2026-11-15')
                 svg = ET.fromstring(svg_from(page))
                 text = ' '.join(svg.itertext())
-                for label in ('Example project', human, manager, writer, department, assigned, '2026-11-15'):
+                for label in ('Example project', human, manager, writer, assigned, '2026-11-15'):
                     self.assertIn(label, text)
+                self.assertNotIn(department, text)
                 self.assertIn('Reports to: Manager' if language == 'en' else '汇报给：负责人', text)
                 nodes = svg.findall('{*}g')
                 self.assertEqual([node.attrib['data-role'] for node in nodes], [human, manager, writer])
+                human_text = [line.text for line in nodes[0].findall('{*}text')]
+                self.assertEqual(human_text, [human, 'Sets goals and boundaries' if language == 'en' else '定目标和边界'])
                 self.assertEqual(len(svg.findall('{*}path')), 2)
+
+    def test_multiple_departments_are_shown_on_each_role(self):
+        for language, label, shared, second in (('en', 'Department: ', 'Example', 'Editorial'),
+                                                ('zh', '部门：', '示例组', '编辑组')):
+            with self.subTest(language=language), temporary_directory() as directory:
+                source = (ROOT / 'tests/fixtures' / ('roster.' + language + '.md')).read_text(encoding='utf-8')
+                project = self.make_project(directory, language, source.replace(shared, second, 1))
+                svg = ET.fromstring(svg_from(org.render(project, language)))
+                _, manager, writer = svg.findall('{*}g')
+                self.assertIn(label + second, list(manager.itertext()))
+                self.assertIn(label + shared, list(writer.itertext()))
 
     def test_missing_and_invalid_rosters_have_empty_state(self):
         for language, message in (('zh', '还没有可读取的成员名册'), ('en', 'No readable roster yet')):
@@ -103,15 +117,31 @@ class OrgCardTests(unittest.TestCase):
             self.assertNotRegex(page, r'<(?:script|link)\b[^>]+(?:src|href)=')
             self.assertIn("connect-src 'none'", page)
 
+    def test_phone_save_hint_in_both_languages(self):
+        with temporary_directory() as directory:
+            project = self.make_project(directory)
+            for language, hint in (('en', 'Created on your device. On a phone, press and hold the image to save it.'),
+                                   ('zh', '图片在本机生成。在手机上长按图片即可保存。')):
+                with self.subTest(language=language):
+                    self.assertIn('<p>' + hint + '</p>', org.render(project, language))
+
     def test_cli_default_output_and_language_override(self):
         for language, filename, save in (('zh', '组织图.html', '存成图片'), ('en', 'chart.html', 'Save as image')):
             with self.subTest(language=language), temporary_directory() as directory:
                 project = self.make_project(directory, language)
-                run = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), '--project', str(project),
-                                      '--today', '2026-11-15'], capture_output=True, timeout=10)
-                self.assertEqual(run.returncode, 0, run.stderr.decode('utf-8'))
-                self.assertEqual(run.stdout.decode('utf-8').strip(), 'fleet/' + filename)
-                self.assertIn(save, (project / 'fleet' / filename).read_text(encoding='utf-8'))
+                output = project / 'fleet' / filename
+                for argument in ('.', str(project.resolve())):
+                    with self.subTest(project=argument):
+                        run = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), '--project', argument,
+                                              '--today', '2026-11-15'], cwd=project, capture_output=True, timeout=10)
+                        self.assertEqual(run.returncode, 0, run.stderr.decode('utf-8'))
+                        self.assertEqual(run.stdout.decode('utf-8').strip(), 'fleet/' + filename)
+                        page = output.read_text(encoding='utf-8')
+                        output.unlink()
+                        self.assertIn(save, page)
+                        svg = ET.fromstring(svg_from(page))
+                        self.assertEqual(svg.findall('{*}text')[1].text, project.name)
+                        self.assertIn(f'data-filename="fleet-chart-{project.name}-{language}-2026-11-15.png"', page)
                 other = 'en' if language == 'zh' else 'zh'
                 other_page = org.render(project, other, '2026-11-15')
                 self.assertIn('Save as image' if other == 'en' else '存成图片', other_page)

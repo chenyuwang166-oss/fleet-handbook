@@ -70,19 +70,23 @@ def render(project, lang=None, today=None):
         ordered.append((row, depth))
         pending.extend((child, depth + 1) for child in reversed(children.get(row['Role'], [])))
 
-    project_lines = card.text_lines(project.name or '.', 920, 34)
+    project_name = project.resolve().name or '.'
+    project_lines = card.text_lines(project_name, 920, 34)
     project_y = 148
     y = project_y + len(project_lines) * 48 + 64
-    nodes = [(human, 64, y, 122, None, [('定目标、做决定' if zh else 'Sets goals and makes decisions', 24, '#686a72')])]
+    nodes = [(human, 64, y, 122, None, [('定目标和边界' if zh else 'Sets goals and boundaries', 24, '#686a72')])]
     y += 154
+    show_departments = len({row['Department'] for row in rows}) > 1
     for row, depth in ordered:
         x = 64 + min(depth, 5) * 36
         inner_width = 1080 - x - 112
         lines = []
-        for value, size, color in ((row['Role'], 30, '#3b2673'),
-                                   (('部门：' if zh else 'Department: ') + row['Department'], 23, '#686a72'),
-                                   (('派驻：' if zh else 'Assigned: ') + row['Assigned'], 23, '#686a72'),
-                                   (('汇报给：' if zh else 'Reports to: ') + row['Reports to'], 21, '#686a72')):
+        fields = [(row['Role'], 30, '#3b2673')]
+        if show_departments:
+            fields.append((('部门：' if zh else 'Department: ') + row['Department'], 23, '#686a72'))
+        fields.append((('派驻：' if zh else 'Assigned: ') + row['Assigned'], 23, '#686a72'))
+        fields.append((('汇报给：' if zh else 'Reports to: ') + row['Reports to'], 21, '#686a72'))
+        for value, size, color in fields:
             for line in card.text_lines(clean(value), inner_width, size):
                 lines.append((line, size, color))
         height = 36 + sum(size * 1.4 for _, size, _ in lines)
@@ -97,7 +101,7 @@ def render(project, lang=None, today=None):
            '<rect width="1080" height="{}" fill="#f7f8fa"/>'.format(height),
            '<rect x="64" y="54" width="48" height="6" rx="3" fill="#8a4ed1"/>',
            card.svg_text(title, 64, 105, 28, '#3b2673', 700),
-           card.wrapped_text(project.name or '.', 64, project_y + 24, 920, 34, 48, weight=700),
+           card.wrapped_text(project_name, 64, project_y + 24, 920, 34, 48, weight=700),
            card.svg_text(today.isoformat(), 64, project_y + len(project_lines) * 48 + 28, 22, '#686a72')]
     positions = {name: (x, top, node_height) for name, x, top, node_height, _, _ in nodes}
     for _, x, top, node_height, parent, _ in nodes[1:]:
@@ -120,7 +124,8 @@ def render(project, lang=None, today=None):
         out.append(card.wrapped_text(empty, 64, y - 108, 920, 27, 38, '#686a72'))
     footer = '来自 fleet/' + roster_path.name if zh else 'From fleet/' + roster_path.name
     out += [card.svg_text(footer, 64, height - 58, 21, '#686a72'), '</svg>']
-    return card.document('\n'.join(out), language, title, 'fleet-chart-{}-{}.png'.format(language, today.isoformat()))
+    filename = 'fleet-chart-{}-{}-{}.png'.format(project_name, language, today.isoformat())
+    return card.document('\n'.join(out), language, title, filename)
 
 
 def main(argv=None):

@@ -65,6 +65,16 @@ class SkillStructureTests(unittest.TestCase):
                     self.assertIn(heading, text)
                     self.assertIn(suffix, text)
 
+    def test_board_instructions_name_the_roster_section(self):
+        for skill in ('fleet-chart', 'fleet-rounds'):
+            for entry, board, title in (
+                ('SKILL.md', 'fleet/board.html', 'Roster'),
+                ('SKILL.zh.md', 'fleet/看板.html', '成员名册'),
+            ):
+                with self.subTest(skill=skill, entry=entry):
+                    guide = (ROOT / 'skills' / skill / entry).read_text(encoding='utf-8')
+                    self.assertTrue(any(board in line and title in line for line in guide.splitlines()))
+
     def test_relative_links(self):
         checked = 0
         for path in (ROOT / 'skills').rglob('*.md'):

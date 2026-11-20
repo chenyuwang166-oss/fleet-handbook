@@ -94,7 +94,7 @@ First reconcile verified running work, next work and review state in the project
 python -X utf8 skills/fleet-chart/scripts/fleet_board.py --project <project-directory>
 ```
 
-Open the generated `fleet/board.html` and check its “Waiting for you”, “Work in progress”, “Done” and “Who's working” sections. Unreviewed work and failed reviews must not count as done. If the generator cannot interpret this round's records, document the discrepancy in the handoff instead of reporting incorrect counts as facts. State when rendered output has not actually been viewed. Read an existing status line if available; do not configure a new one or change settings here. If steps 5–7 change the records, regenerate before ending.
+Open the generated `fleet/board.html` and check its “Needs you”, “Work in progress”, “Done” and “Roster” sections. Unreviewed work and failed reviews must not count as done. If the generator cannot interpret this round's records, document the discrepancy in the handoff instead of reporting incorrect counts as facts. State when rendered output has not actually been viewed. Read an existing status line if available; do not configure a new one or change settings here. If steps 5–7 change the records, regenerate before ending.
 
 ### 5. Batch decisions for the human
 

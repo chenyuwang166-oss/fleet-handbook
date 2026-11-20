@@ -16,24 +16,27 @@ MAPS = {
     'en': ('members.md', 'task-briefs', 'deliveries', 'decisions.md', 'Decisions needed', 'board.html'),
 }
 LABELS = {
-    'zh': dict(title='舰队看板', waiting='等你', active='在干的活', done='做成了', people='谁在干活',
+    'zh': dict(title='舰队看板', waiting='等你', active='在干的活', done='做成了', people='成员名册',
                none='现在没有要你做的', no_work='当前没有在干的活', empty='还没有记录，开始用以后会出现在这里', no_done='最近 7 天还没有审核通过的单', unknown='看不出', no='否',
                dispatched='派出', running='在跑', received='收到', pending='待审', passed='审过', returned='退回', missing='缺成品',
                human='人', human_role='定目标和边界', busy='忙', idle='闲', elapsed='用了', age='已等', days='天', day='天', today='今天',
                ended='跑完', receipt='收到', review='审过', yes='是', waiting_for='在等', assigned='派驻', notes='另有 {} 条说明写明当前不用你做',
                weekly='这周审过 {} 单', first='一次就过 {}%', file_time='按文件时间', chart='完整组织图',
-               relative='[路径已隐藏]', details='依据', note='按 fleet/ 里的文件生成；文件变了，重新生成就更新。',
+               relative='[路径已隐藏]', details='依据', note='按 fleet/ 里的文件生成。再运行一次看板命令即可刷新。',
+               reports_to='汇报给：{}',
                flagged='调用超时或失败', unidentified='岗位看不出'),
-    'en': dict(title='Fleet board', waiting='Needs you', active='Work in progress', done='Done', people='Who is working',
+    'en': dict(title='Fleet board', waiting='Needs you', active='Work in progress', done='Done', people='Roster',
                none='Nothing needs you right now.', no_work='No work in progress.', empty='No records yet. They will show up here once you start.', no_done='Nothing passed review in the last 7 days.', unknown='Unknown', no='No',
                dispatched='Dispatched', running='Running', received='Received', pending='Awaiting review', passed='Review passed', returned='Returned', missing='Missing deliverable',
                human='Human', human_role='Sets goals and boundaries', busy='Busy', idle='Idle', elapsed='Elapsed', age='Waiting', days='days', day='day', today='Today',
                ended='Run ended', receipt='Received', review='Review passed', yes='Yes', waiting_for='Waiting', assigned='Assigned', notes='{} more notes say nothing is needed from you now',
                weekly='{} passed review this week', first='First-pass rate {}%', file_time='By file time', chart='Full organization chart',
-               relative='[path hidden]', details='Evidence', note='Built from the files in fleet/. Run it again to refresh.',
+               relative='[path hidden]', details='Evidence', note='Built from the files in fleet/. Run the board command again to refresh.',
+               reports_to='Reports to: {}',
                flagged='Call timed out or failed', unidentified='Role unknown'),
 }
 STATES = ('dispatched', 'running', 'received', 'pending', 'passed', 'returned', 'missing', 'unknown')
+EN_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
 NOTES_SUFFIXES = ('-notes.md', '-说明.md')
 _chart = None
 
@@ -148,8 +151,8 @@ def waiting_entries(card, today):
         who = owner[1].strip() if owner else ''
         if owner:
             body_text = (body_text[:owner.start()] + body_text[owner.end():]).strip(' ;；,，')
-        result.append(dict(text=body_text, raw=text, who=who, days=days, has_date=bool(match), order=index))
-    return sorted(result, key=lambda item: (item['days'] is None, -(item['days'] or 0), item['order']))
+        result.append(dict(text=body_text, raw=text, who=who, date=dated, days=days, has_date=bool(match), order=index))
+    return sorted(result, key=lambda item: (item['date'] is None, item['date']))
 
 
 def no_action_needed(text):
@@ -252,14 +255,28 @@ def references(text, files, *, product_stems=False):
 def review_result(text):
     # Only an explicit conclusion in an actual report, never a checklist or goal.
     for line in text.splitlines():
-        stripped = line.strip().lstrip('-* ').strip()
-        if re.match(r'^(结论|审核结论|质量是否通过|Conclusion|Verdict|Review result|Result)\s*[:：]', stripped, re.I):
+        stripped = re.sub(r'^[-*]\s+', '', line.strip())
+        if re.match(r'^[*_`]*(结论|审核结论|质量是否通过|Conclusion|Verdict|Review result|Result)[*_`]*\s*[:：]', stripped, re.I):
             value = re.split('[:：]', stripped, maxsplit=1)[1].strip()
             if re.search(r'尚未(?:审核|审过)|未审核|待审|暂无|not (?:yet )?reviewed|pending|no review|〔待定', value, re.I):
                 continue
             if re.search(r'通过|未通过|退回|退作者|不通过|pass|fail|reject|returned|changes required|requires? changes|needs? changes|approved|审过', value, re.I):
                 return stripped
     return ''
+
+
+def plain_evidence(text):
+    """Remove paired inline Markdown delimiters, keeping code contents literal."""
+    def unwrap(match):
+        if match['code'] is not None:
+            return match['code']
+        return plain_evidence(match['stars'] or match['underscores'])
+
+    return re.sub(
+        r'(?<!`)(`+)(?!`)(?P<code>.+?)(?<!`)\1(?!`)'
+        r'|(\*{1,3})(?!\s)(?P<stars>.+?)(?<!\s)\3'
+        r'|(?<!\w)(_{1,3})(?!\s)(?P<underscores>.+?)(?<!\s)\5(?!\w)',
+        unwrap, text)
 
 
 def recorded_state(text):
@@ -617,7 +634,11 @@ def render(project, lang=None, today=None):
            '<section id="waiting" class="waiting"><div class="section-head"><h2>{}</h2></div>'.format(h(labels['waiting']))]
     if waiting:
         for item in waiting:
-            if item['days'] is None:
+            dated = item['date']
+            if dated and dated > today:
+                age = (f'{dated:%m-%d} 到期' if lang == 'zh' else
+                       f'Due {EN_MONTHS[dated.month - 1]} {dated.day}')
+            elif item['days'] is None:
                 age = labels['unknown']
             elif item['days'] == 0:
                 age = labels['today']
@@ -655,7 +676,7 @@ def render(project, lang=None, today=None):
         returned = report['outcome'] == 'returned'
         out.append('<article class="done-row{}" data-task="{}" data-status="{}" data-blocked="{}"><div><p class="title">{}</p><div class="meta">{} · {}</div></div><div class="stage"><span class="badge">{}</span><div class="meta">{}</div></div><details><summary>{}</summary><div class="evidence">{}<br>{}</div></details></article>'.format(
             ' blocked' if returned else '', h(task['file']), 'returned' if returned else 'passed', str(returned).lower(), link(report['delivery'], task['title']),
-            h(task['role'] or labels['unidentified']), h(task['assigned'] or labels['unknown']), h(labels['returned'] if returned else labels['passed']), h(report['date'].isoformat()), h(labels['details']), h(report['conclusion']), link(report['file'])))
+            h(task['role'] or labels['unidentified']), h(task['assigned'] or labels['unknown']), h(labels['returned'] if returned else labels['passed']), h(report['date'].isoformat()), h(labels['details']), h(plain_evidence(report['conclusion'])), link(report['file'])))
     if not done_items:
         out.append('<p class="empty">{}</p>'.format(h(labels['no_done'] if tasks else labels['empty'])))
     out.append('</section><section id="people"><div class="section-head"><h2>{}</h2>'.format(h(labels['people'])))
@@ -667,8 +688,8 @@ def render(project, lang=None, today=None):
         out.append('<div class="people-grid"><article class="person human"><h3>{}</h3><p class="meta">{}</p></article>'.format(h(labels['human']), h(labels['human_role'])))
         for row in roster:
             working = row['Role'] in busy
-            out.append('<article class="person" data-role="{}" data-busy="{}"><div class="person-head"><h3>{}</h3><span class="{}">{}</span></div><p class="meta" title="{}">{}</p><p class="meta">→ {}</p></article>'.format(
-                h(row['Role']), str(working).lower(), h(row['Role']), 'busy' if working else 'idle', h(labels['busy'] if working else labels['idle']), h(row['Assigned']), h(re.split(r'[；;]', row['Assigned'], maxsplit=1)[0].strip()), h(row['Reports to'])))
+            out.append('<article class="person" data-role="{}" data-busy="{}"><div class="person-head"><h3>{}</h3><span class="{}">{}</span></div><p class="meta" title="{}">{}</p><p class="meta">{}</p></article>'.format(
+                h(row['Role']), str(working).lower(), h(row['Role']), 'busy' if working else 'idle', h(labels['busy'] if working else labels['idle']), h(row['Assigned']), h(re.split(r'[；;]', row['Assigned'], maxsplit=1)[0].strip()), h(labels['reports_to'].format(row['Reports to']))))
         out.append('</div>')
     else:
         out.append('<p class="empty">{}</p>'.format(h(labels['empty'])))

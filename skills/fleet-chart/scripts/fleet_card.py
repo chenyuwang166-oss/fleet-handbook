@@ -62,11 +62,11 @@ def document(svg, language, title, filename, details_html=''):
     """
     if language not in ('zh', 'en'):
         raise ValueError('lang must be zh or en')
-    labels = ({'save': '存成图片', 'hint': '图片在本机生成。手机未下载时，可长按生成的图片保存。',
+    labels = ({'save': '存成图片', 'hint': '图片在本机生成。在手机上长按图片即可保存。',
                'working': '正在生成图片…', 'done': '图片已生成。也可以点击下方链接，或长按图片保存。',
                'failed': '暂时无法生成图片，请重试或换一个浏览器。', 'link': '另存 PNG 图片',
                'preview': '生成的 PNG 图片'} if language == 'zh' else
-              {'save': 'Save as image', 'hint': 'Created on your device. If it does not download on your phone, press and hold the generated image.',
+              {'save': 'Save as image', 'hint': 'Created on your device. On a phone, press and hold the image to save it.',
                'working': 'Creating image…', 'done': 'Image created. You can also use the link below, or press and hold the image to save it.',
                'failed': 'Could not create the image. Please try again or use another browser.',
                'link': 'Save PNG image', 'preview': 'Generated PNG image'})

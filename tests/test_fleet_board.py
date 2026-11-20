@@ -3,7 +3,7 @@ from html.parser import HTMLParser
 import importlib.util
 import io
 import json
-from datetime import date, timedelta, datetime, time
+from datetime import date, datetime, time
 import os
 from pathlib import Path
 import re
@@ -96,7 +96,7 @@ LANGUAGES = {
         'nothing': '现在没有要你做的', 'date': '日期',
         'first_pass': '一次', 'busy': '忙', 'idle': '闲',
         'returned': '退回', 'mtime': '按文件时间', 'no_date': '没写日期',
-        'footer': '按 fleet/ 里的文件生成；文件变了，重新生成就更新。',
+        'footer': '按 fleet/ 里的文件生成。再运行一次看板命令即可刷新。',
         'states': ('派出', '在跑', '收到', '待审', '审过', '看不出'),
         'facts': (
             '看到的：已派发给作者，交付尚未收到。',
@@ -128,7 +128,7 @@ LANGUAGES = {
         'nothing': 'Nothing needs you right now.', 'date': 'Date',
         'first_pass': 'first', 'busy': 'Busy', 'idle': 'Idle',
         'returned': 'Returned', 'mtime': 'File time', 'no_date': 'No date',
-        'footer': 'Built from the files in fleet/. Run it again to refresh.',
+        'footer': 'Built from the files in fleet/. Run the board command again to refresh.',
         'states': ('Dispatched', 'Running', 'Received',
                    'Awaiting review', 'Review passed', 'Unknown'),
         'facts': (
@@ -243,6 +243,29 @@ class FleetBoardTests(unittest.TestCase):
         report_name = report_name or name + ('-审核.md' if words is LANGUAGES['zh'] else '-review.md')
         write(project, 'fleet/' + words['deliveries'] + '/' + report_name, content)
         return relative, delivery
+
+    def test_evidence_displays_plain_review_text_and_keeps_report_link(self):
+        verdicts = {
+            'en': ('Verdict: **Pass** (*checked*), __approved__ and _signed_.',
+                   'Verdict: Pass (checked), approved and signed.'),
+            'zh': ('- **结论：** **通过**（*已查*），__认可__，_同意_。',
+                   '结论： 通过（已查），认可，同意。'),
+        }
+        for lang, words in LANGUAGES.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                report_name = 'draft-review.md'
+                relative, delivery = self.reviewed_task(project, words, 'draft', report_name=report_name)
+                report = words['deliveries'] + '/' + report_name
+                formatted, plain = verdicts[lang]
+                write(project, 'fleet/' + report,
+                      f"# {words['review_title']}\n\n{words['date']}: {TODAY}\n\n"
+                      f"{formatted} `<file_name>*v2*` (build_id_v2)\n\n"
+                      f"- {words['review_input']}: `{delivery}`.\n")
+                row = self.task_node(self.render(project, lang), relative, 'done')
+                evidence = next(node for node in row.nodes() if node.attrs.get('class') == 'evidence')
+                self.assertEqual(evidence.text, f'{plain} <file_name>*v2* (build_id_v2) {report}')
+                self.assertTrue(any(node.tag == 'a' and node.text == report for node in evidence.nodes()))
 
     def test_bilingual_projects_show_members_and_each_task_stage(self):
         for lang in LANGUAGES:
@@ -644,6 +667,21 @@ class FleetBoardTests(unittest.TestCase):
                     self.assertIn(words['idle'], manager.text)
                     self.assertIn('Model A', manager.text)
                     self.assertIn(words['human'], people.text)
+
+    def test_roster_names_the_human_role_and_each_reporting_target(self):
+        for lang, words in LANGUAGES.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                make_project(project, lang)
+                roster = PageText(self.render(project, lang)).section('people')
+                heading = next(node for node in roster.nodes() if node.tag == 'h2')
+                self.assertEqual(heading.text, '成员名册' if lang == 'zh' else 'Roster')
+                human = next(node for node in roster.nodes() if 'human' in node.attrs.get('class', '').split())
+                self.assertIn('定目标和边界' if lang == 'zh' else 'Sets goals and boundaries', human.text)
+                prefix = '汇报给：' if lang == 'zh' else 'Reports to: '
+                for role, target in ((words['manager'], words['human']), (words['writer'], words['manager'])):
+                    member = next(node for node in roster.nodes() if node.attrs.get('data-role') == role)
+                    self.assertIn(prefix + target, [node.text for node in member.nodes() if node.tag == 'p'])
 
     def test_member_assignment_stops_at_the_first_semicolon_and_keeps_full_title(self):
         for lang, words in LANGUAGES.items():
@@ -1333,22 +1371,23 @@ class FleetBoardTests(unittest.TestCase):
 
 
 class BoardWordingTests(unittest.TestCase):
-    def test_waiting_age_says_today_and_uses_singular_day(self):
-        expected = {'zh': ('今天', '已等 1 天'), 'en': ('Today', 'Waiting 1 day')}
+    def test_waiting_rows_order_and_label_past_today_future_and_undated_entries(self):
+        expected = {'zh': ['已等 1 天', '今天', '11-27 到期', '12-01 到期', ''],
+                    'en': ['Waiting 1 day', 'Today', 'Due Nov 27', 'Due Dec 1', '']}
+        today = date(2026, 11, 20)
         for lang, words in LANGUAGES.items():
             with self.subTest(lang=lang), temporary_directory() as directory:
                 project = Path(directory)
-                card = ('# Project card\n\n## {}\n\n'.format(words['needed']) +
-                        '- {} TODAY_ITEM: choose a version.\n'.format(TODAY.isoformat()) +
-                        '- {} YESTERDAY_ITEM: choose a version.\n'.format((TODAY - timedelta(days=1)).isoformat()))
-                write(project, 'AGENTS.md', card)
-                waiting = PageText(board.render(project, lang=lang, today=TODAY)).section('waiting').text
-                today_label, one_day = expected[lang]
-                self.assertIn(today_label, waiting)
-                self.assertIn(one_day, waiting)
-                self.assertNotIn('1 days', waiting)
-                self.assertNotIn('已等 0 天', waiting)
-                self.assertNotIn('Waiting 0 days', waiting)
+                write(project, 'AGENTS.md', f"# Project card\n\n## {words['needed']}\n\n"
+                      "- Undated\n- 2026-12-01 Later\n- 2026-11-20 Now\n"
+                      "- 2026-11-27 Next\n- 2026-11-19 Earlier\n")
+                waiting = PageText(board.render(project, lang=lang, today=today)).section('waiting')
+                rows = [node for node in waiting.nodes() if node.tag == 'article']
+                questions = [next(node.text for node in row.nodes() if node.tag == 'summary') for row in rows]
+                ages = [next((node.text for node in row.nodes() if node.attrs.get('class') == 'wait-age'), '')
+                        for row in rows]
+                self.assertEqual(questions, ['Earlier', 'Now', 'Next', 'Later', 'Undated'])
+                self.assertEqual(ages, expected[lang])
 
     def test_done_block_says_nothing_passed_when_the_project_has_tasks(self):
         expected = {'zh': '最近 7 天还没有审核通过的单', 'en': 'Nothing passed review in the last 7 days.'}
