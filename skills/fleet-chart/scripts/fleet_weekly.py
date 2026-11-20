@@ -525,7 +525,7 @@ def trial_section(out, card, project, data, y):
 
 
 def render(project, lang=None, today=None):
-    project = Path(project)
+    project = Path(project).resolve()
     data = collect(project, lang, today)
     card = sibling('fleet_card')
     language = data['language']
@@ -663,7 +663,9 @@ def render(project, lang=None, today=None):
     details = '<section id="calculation-notes" style="font-size:14px;line-height:1.6;overflow-wrap:anywhere"><h2>{}</h2><ul>{}</ul></section>'.format(
         '这些数怎么算' if zh else 'How these numbers are calculated',
         ''.join(f'<li>{note}</li>' for note in notes_html))
-    return card.document(svg, language, title, 'fleet-weekly-{}-{}.png'.format(data['end'].isoformat(), language), details_html=details)
+    folder = project.name or ('项目' if zh else 'Project')
+    filename = f"fleet-weekly-{folder}-{language}-{data['end'].isoformat()}.png"
+    return card.document(svg, language, title, filename, details_html=details)
 
 
 def main(argv=None):
