@@ -1371,6 +1371,33 @@ class FleetBoardTests(unittest.TestCase):
 
 
 class BoardWordingTests(unittest.TestCase):
+    def test_evidence_preserves_literal_stars_and_underscores(self):
+        for literal in ('2*3*4', 'my_file_name.md', 'a * b', '*unclosed', 'unopened*',
+                        '**unclosed', 'unopened**', '***unclosed', 'unopened***'):
+            with self.subTest(literal=literal):
+                self.assertEqual(board.plain_evidence(literal), literal)
+        self.assertEqual(board.plain_evidence('*cost 2*3*4* and **checked**'), 'cost 2*3*4 and checked')
+
+    def test_same_day_waiting_items_keep_their_project_card_order(self):
+        for lang, words in LANGUAGES.items():
+            with self.subTest(lang=lang), temporary_directory() as directory:
+                project = Path(directory)
+                write(project, 'AGENTS.md', f"# Project card\n\n## {words['needed']}\n\n"
+                      "- 2026-11-27 Zulu\n- 2026-11-28 Tomorrow\n"
+                      "- 2026-11-27 Alpha\n- 2026-11-27 Middle\n")
+                waiting = PageText(board.render(project, lang=lang, today=TODAY)).section('waiting')
+                questions = [node.text for node in waiting.nodes() if node.tag == 'summary']
+                self.assertEqual(questions, ['Zulu', 'Alpha', 'Middle', 'Tomorrow'])
+
+    def test_phone_waiting_dates_fit_one_line_and_questions_can_wrap(self):
+        # At phone widths the date column can grow, leaving a shrinkable text column.
+        mobile = board.CSS.split('@media(max-width:600px)', 1)[1].split('@media', 1)[0]
+        row = re.search(r'\.wait-item\s*\{([^}]+)\}', mobile)[1]
+        age = re.search(r'\.wait-age\s*\{([^}]+)\}', mobile)[1]
+        self.assertRegex(row, r'grid-template-columns:\s*minmax\([^,)]+,\s*max-content\)\s+minmax\(0,\s*1fr\)')
+        self.assertRegex(age, r'white-space:\s*nowrap')
+        self.assertRegex(board.CSS, r'\.wait-item\s*\{[^}]*overflow-wrap:\s*anywhere')
+
     def test_waiting_rows_order_and_label_past_today_future_and_undated_entries(self):
         expected = {'zh': ['已等 1 天', '今天', '11-27 到期', '12-01 到期', ''],
                     'en': ['Waiting 1 day', 'Today', 'Due Nov 27', 'Due Dec 1', '']}

@@ -272,9 +272,11 @@ def plain_evidence(text):
             return match['code']
         return plain_evidence(match['stars'] or match['underscores'])
 
+    # A single asterisk between digits is a multiplication sign at either end.
+    not_multiplication = r'(?!(?<=\d)\*\d)'
     return re.sub(
         r'(?<!`)(`+)(?!`)(?P<code>.+?)(?<!`)\1(?!`)'
-        r'|(\*{1,3})(?!\s)(?P<stars>.+?)(?<!\s)\3'
+        rf'|{not_multiplication}(\*{{1,3}})(?![\s*])(?P<stars>.+?)(?<!\s){not_multiplication}\3'
         r'|(?<!\w)(_{1,3})(?!\s)(?P<underscores>.+?)(?<!\s)\5(?!\w)',
         unwrap, text)
 
@@ -520,7 +522,7 @@ border-radius:10px;padding:10px 12px;background:var(--canvas);overflow-wrap:anyw
 @media(max-width:600px){main{padding:12px 12px 8px}h1{font-size:25px}header{margin-bottom:12px}section{padding:12px 14px;margin-bottom:10px}
 h2{font-size:16px}.section-head{margin-bottom:7px;flex-wrap:wrap;gap:4px}.work-row{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:8px 0}
 .work-row .assignment{grid-column:1/-1;grid-row:2}.work-row .stage{grid-column:2;grid-row:1}.title{font-size:13px}
-.checks{font-size:10px}.wait-item{grid-template-columns:66px minmax(0,1fr);gap:8px;font-size:12px}.wait-age{font-size:12px}
+.checks{font-size:10px}.wait-item{grid-template-columns:minmax(66px,max-content) minmax(0,1fr);gap:8px;font-size:12px}.wait-age{font-size:12px;white-space:nowrap}
 .waiting .empty{font-size:14px}.person{flex:1 1 calc(50% - 8px);max-width:none;padding:8px 10px}.person .meta{font-size:10px;line-height:1.35}.done-row{padding:8px 0}
 .done-row .stage{min-width:74px}.weekly{font-size:12px}.stamp{font-size:10px}.badge{font-size:10px;padding:3px 6px}}
 @media print{main{padding:10px}section{break-inside:avoid}details{display:none}}

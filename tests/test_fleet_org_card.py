@@ -22,8 +22,8 @@ def svg_from(page):
 
 
 class OrgCardTests(unittest.TestCase):
-    def make_project(self, directory, language='en', source=None):
-        project = Path(directory) / 'Example project'
+    def make_project(self, directory, language='en', source=None, name='Example project'):
+        project = Path(directory) / name
         fleet = project / 'fleet'
         fleet.mkdir(parents=True, exist_ok=True)
         if source is None:
@@ -128,7 +128,7 @@ class OrgCardTests(unittest.TestCase):
     def test_cli_default_output_and_language_override(self):
         for language, filename, save in (('zh', '组织图.html', '存成图片'), ('en', 'chart.html', 'Save as image')):
             with self.subTest(language=language), temporary_directory() as directory:
-                project = self.make_project(directory, language)
+                project = self.make_project(directory, language, name='示例 & demo')
                 output = project / 'fleet' / filename
                 for argument in ('.', str(project.resolve())):
                     with self.subTest(project=argument):
@@ -141,7 +141,10 @@ class OrgCardTests(unittest.TestCase):
                         self.assertIn(save, page)
                         svg = ET.fromstring(svg_from(page))
                         self.assertEqual(svg.findall('{*}text')[1].text, project.name)
-                        self.assertIn(f'data-filename="fleet-chart-{project.name}-{language}-2026-11-15.png"', page)
+                        button = ET.fromstring(re.search(r'<button\b[^>]*\bid="save-image"[^>]*>.*?</button>',
+                                                         page, re.S).group())
+                        self.assertEqual(button.attrib['data-filename'],
+                                         f'fleet-chart-{project.name}-{language}-2026-11-15.png')
                 other = 'en' if language == 'zh' else 'zh'
                 other_page = org.render(project, other, '2026-11-15')
                 self.assertIn('Save as image' if other == 'en' else '存成图片', other_page)
