@@ -14,6 +14,33 @@ spec.loader.exec_module(installer)
 
 
 class InstallTests(unittest.TestCase):
+    def test_post_install_guidance_covers_both_chat_routes(self):
+        cases = (
+            ('en', 'README.md', 'in this chat', 'long-term goal',
+             'open a new chat in the project', 'Build a fleet for my project'),
+            ('zh', 'README.zh-CN.md', '当前会话能读到', '长期目标',
+             '在项目里开新会话', '给我的项目搭一支舰队'),
+        )
+        agents = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
+        for lang, readme, current, goal, new_chat, prompt in cases:
+            with self.subTest(lang=lang), temporary_directory() as project:
+                run = subprocess.run(
+                    [sys.executable, '-B', str(ROOT / 'install.py'), '--lang', lang,
+                     '--host', 'agents', '--project', project],
+                    capture_output=True, text=True, encoding='utf-8', timeout=10)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                guide = (ROOT / 'install' / readme).read_text(encoding='utf-8')
+                for source, text in (('installer', run.stdout.splitlines()[-1]),
+                                     ('install guide', guide), ('agent instructions', agents)):
+                    with self.subTest(source=source):
+                        line = next((line for line in text.splitlines() if new_chat in line), '')
+                        same_chat, separator, fallback = line.partition(new_chat)
+                        self.assertTrue(separator)
+                        for term in (current, 'fleet-setup', goal):
+                            self.assertIn(term, same_chat)
+                        self.assertIn(prompt, fallback)
+                        self.assertIn('README', fallback)
+
     def test_chinese_cli_stdout_is_utf8_without_encoding_overrides(self):
         env = os.environ.copy()
         env.pop('PYTHONUTF8', None)

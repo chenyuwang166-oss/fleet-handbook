@@ -10,11 +10,11 @@ Python 3.9+ and Git must already be installed. Run this from your own project di
 git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook && python ~/fleet-handbook/install.py --lang en --host all --project .
 ```
 
-The handbook is cloned into your home directory, and the skills are installed into your current project. To install into another project later, run only the part after `&&` from that project's directory. For Chinese entrypoints use `--lang zh`. `--host all` copies to both `.agents/skills/` and `.claude/skills/`; `--host agents` copies only to `.agents/skills/`; `--host claude` copies only to `.claude/skills/`. Use `--project /path/to/my-project` to specify another project. The default destination is the current directory. Restart the host session after copying.
+The handbook is cloned into your home directory, and the skills are installed into your current project. To install into another project later, run only the part after `&&` from that project's directory. For Chinese entrypoints use `--lang zh`. `--host all` copies to both `.agents/skills/` and `.claude/skills/`; `--host agents` copies only to `.agents/skills/`; `--host claude` copies only to `.claude/skills/`. Use `--project /path/to/my-project` to specify another project. The default destination is the current directory.
 
 The installer writes only skill files. It does not modify project instructions. Existing identical skill files are left alone; different files stop the install before any writes. Preserve or move the existing skill directory yourself before switching language or updating. The installer does not delete reader files.
 
-In the new session, tell the AI what you want your project to achieve over time, who is working on it now, and what materials you have. Ask it to show you a table of roles and an org chart that includes you. Once you have looked over the roles, choose a decision you need to make now and give the fleet its first assignment. You can use the prompt in [Build a fleet for my project](../README.md#build-a-fleet-for-my-project).
+If the AI can read your project in this chat, have it read the installed fleet-setup skill and ask about your long-term goal if you haven’t shared it yet. Otherwise, open a new chat in the project and send the prompt from [Build a fleet for my project](../README.md#build-a-fleet-for-my-project) in the handbook README. Tell the AI who is working on the project now and what materials you have. Ask it to show you a table of roles and an org chart that includes you. Once you have looked over the roles, choose a decision you need to make now and give the fleet its first assignment.
 
 See [TESTING.md](../TESTING.md) for tested workflows and results.
 

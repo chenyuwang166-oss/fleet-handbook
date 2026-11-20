@@ -10,11 +10,11 @@
 git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook && python ~/fleet-handbook/install.py --lang zh --host all --project .
 ```
 
-手册会下载到主目录，技能装进当前项目。以后给别的项目装，在那个项目目录里只跑 `&&` 后半句。英文入口用 `--lang en`。`--host all` 同时复制到 `.agents/skills/` 和 `.claude/skills/`；`--host agents` 只复制到 `.agents/skills/`；`--host claude` 只复制到 `.claude/skills/`。用 `--project /path/to/my-project` 可以指定另一个项目，默认目标是当前目录。安装后重新开一个宿主会话。
+手册会下载到主目录，技能装进当前项目。以后给别的项目装，在那个项目目录里只跑 `&&` 后半句。英文入口用 `--lang en`。`--host all` 同时复制到 `.agents/skills/` 和 `.claude/skills/`；`--host agents` 只复制到 `.agents/skills/`；`--host claude` 只复制到 `.claude/skills/`。用 `--project /path/to/my-project` 可以指定另一个项目，默认目标是当前目录。
 
 安装器只写技能文件，不修改项目说明。同名且内容相同的技能文件保持原样；遇到不同内容，安装器会在写入前停止。切换语言或更新前，先自行保留或移走现有技能目录。安装器不删除读者文件。
 
-在新会话里，告诉 AI 你的项目长期想做成什么、现在谁在做、手头有哪些材料。让它先交回一张岗位表和一张把你也画进去的组织图。看过分工，再挑一件眼下要拍板的事，派出第一单。提示词见[给我的项目搭一支舰队](../README.zh-CN.md#给我的项目搭一支舰队)。
+如果当前会话能读到你的项目，就让 AI 直接读已安装的 fleet-setup，接着问你项目的长期目标（说过就沿用）。读不到，就在项目里开新会话，发送手册 README 中[给我的项目搭一支舰队](../README.zh-CN.md#给我的项目搭一支舰队)的提示词。告诉 AI 现在谁在做、手头有哪些材料。让它先交回一张岗位表和一张把你也画进去的组织图。看过分工，再挑一件眼下要拍板的事，派出第一单。
 
 实测流程和结果见 [TESTING.zh-CN.md](../TESTING.zh-CN.md)。
 

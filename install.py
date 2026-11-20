@@ -110,8 +110,12 @@ def main():
         return 1
     print(message(args.lang, 'Installed {0} skill entries ({1} new files); language={2}; host={3}.',
                   '已安装 {0} 个技能入口（新增 {1} 个文件）；语言={2}；宿主={3}。').format(count, written, args.lang, args.host))
-    print(message(args.lang, 'Start a new host session in your project to discover the skills.',
-                  '请在项目里新开宿主会话，以发现这些技能。'))
+    print(message(args.lang,
+                  'If the AI can read your project in this chat, have it read the installed fleet-setup skill '
+                  'and ask about your long-term goal if you haven’t shared it yet. Otherwise, open a new chat '
+                  'in the project and send the prompt from “Build a fleet for my project” in the handbook README.',
+                  '如果当前会话能读到你的项目，就让 AI 直接读已安装的 fleet-setup，接着问你项目的长期目标（说过就沿用）。'
+                  '读不到，就在项目里开新会话，发送手册 README 中“给我的项目搭一支舰队”的提示词。'))
     return 0
 
 
