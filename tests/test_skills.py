@@ -210,10 +210,12 @@ class SkillStructureTests(unittest.TestCase):
             with self.subTest(template=template):
                 self.assertIn(field, (ROOT / template).read_text(encoding='utf-8'))
         self.assert_line_contains('skills/fleet-taskbook/SKILL.zh.md', '“人批准”一栏先写“待人批”',
-                                  '停下等人回“照做”', '人回之前不派活，也不自己动手做', '要由项目经理自己写的单也一样')
+                                  '停下等人回“照做”', '人回之前不派活，也不自己动手做', '要由项目经理自己写的单也一样',
+                                  '写成品、派人做，都不算“可逆准备”。')
         self.assert_line_contains('skills/fleet-taskbook/SKILL.md', 'write “Awaiting approval” in the Human approval line',
                                   'stop until they reply “Go ahead”', "don't assign the work or start it yourself",
-                                  'even when you are the only provider')
+                                  'even when you are the only provider',
+                                  "Writing the deliverable or assigning it doesn't count as reversible preparation.")
         self.assert_line_contains('skills/fleet-setup/SKILL.zh.md', '2. 人选好后', '人回之前不派活，也不自己动手做。')
         self.assert_line_contains('skills/fleet-setup/SKILL.md', '2. Once they choose',
                                   "Until they reply, don't assign the work or start it yourself.")

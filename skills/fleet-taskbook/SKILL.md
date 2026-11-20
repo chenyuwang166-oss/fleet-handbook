@@ -13,7 +13,7 @@ Use the [English brief template](../fleet-setup/templates/en/task-brief.md) and 
 
 Every brief must name the assigned member, model provider, and **Reasoning level**. Use the tool's own level names, such as `high`; if the tool does not allow a choice, write “Tool default”. Default to the tool's high level (`high`). The review assignment must use a level at least as high as the author's assignment. Use a lower level only for large volumes of mechanical work, such as reformatting or bulk copying, and explain the reduction in one sentence in the brief.
 
-For the first brief, and for any step reserved for the human, write “Awaiting approval” in the Human approval line. Show the whole brief to the human and stop until they reply “Go ahead”. Until then, don't assign the work or start it yourself, even when you are the only provider and would write it yourself. Once they reply, record who approved it and when, then start.
+For the first brief, and for any step reserved for the human, write “Awaiting approval” in the Human approval line. Show the whole brief to the human and stop until they reply “Go ahead”. Until then, don't assign the work or start it yourself, even when you are the only provider and would write it yourself. Writing the deliverable or assigning it doesn't count as reversible preparation. Once they reply, record who approved it and when, then start.
 
 When the member is called only through an API, it sees nothing but the brief: it cannot read project files or run commands. Delete the first "Read …" line, paste the materials it needs into Current state, and have it deliver in the response.
 
