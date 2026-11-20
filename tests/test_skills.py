@@ -65,6 +65,18 @@ class SkillStructureTests(unittest.TestCase):
                     self.assertIn(heading, text)
                     self.assertIn(suffix, text)
 
+    def test_setup_checks_reporting_lines_in_the_reply_before_handoff(self):
+        for entry, chart, roster, reply, correction in (
+            ('SKILL.md', 'fleet/chart.md', 'fleet/members.md', 'reporting lines in your reply',
+             'correct your reply to match the roster'),
+            ('SKILL.zh.md', 'fleet/组织图.md', 'fleet/成员.md', '回复里写的汇报关系', '以名册为准改回复'),
+        ):
+            with self.subTest(entry=entry):
+                guide = (ROOT / 'skills/fleet-setup' / entry).read_text(encoding='utf-8')
+                paragraph = next((p for p in guide.split('\n\n') if reply in p), '')
+                for term in (chart, roster, correction):
+                    self.assertIn(term, paragraph)
+
     def test_board_instructions_name_the_roster_section(self):
         for skill in ('fleet-chart', 'fleet-rounds'):
             for entry, board, title in (
