@@ -40,7 +40,9 @@ When the state is unclear, record the observations before choosing where to resu
 
 You can ask the project manager:
 
-> Resume this work using fleet-memory. Read the project card and the latest handoff addressed to your role or task, verify existing outputs and task state, then tell me where to continue and what evidence supports that choice.
+```text
+Resume this work using fleet-memory. Read the project card and the latest handoff addressed to your role or task, verify existing outputs and task state, then tell me where to continue and what evidence supports that choice.
+```
 
 ## Record important events as they happen
 
