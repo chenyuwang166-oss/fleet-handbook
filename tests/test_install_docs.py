@@ -19,6 +19,15 @@ class InstallDocsTests(unittest.TestCase):
                         if 'git clone' in line:
                             self.assertNotIn('install.py', line)
 
+    def test_python3_note(self):
+        for name, note in (
+            ('README.md', 'If your system has only `python3`, use it in place of `python`.'),
+            ('README.zh-CN.md', '系统里只有 `python3` 的，把 `python` 换成 `python3`。'),
+        ):
+            with self.subTest(name=name):
+                self.assertIn(note, (ROOT / name).read_text(encoding='utf-8'))
+                self.assertIn(note, (ROOT / 'install' / name).read_text(encoding='utf-8'))
+
     def test_no_after_and(self):
         for name, wording in (('README.md', 'after `&&`'), ('README.zh-CN.md', '`&&` 后')):
             with self.subTest(name=name):

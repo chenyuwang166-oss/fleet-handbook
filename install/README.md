@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 ## Copy skills into a project
 
-Python 3.9+ and Git must already be installed. Run this from your own project directory in Git Bash, macOS or Linux:
+Python 3.9+ and Git must already be installed. If your system has only `python3`, use it in place of `python`. Run this from your own project directory in Git Bash, macOS or Linux:
 
 ```bash
 git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook

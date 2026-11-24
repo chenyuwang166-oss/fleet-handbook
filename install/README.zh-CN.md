@@ -4,7 +4,7 @@
 
 ## 把技能装进项目
 
-先备好 Python 3.9 以上和 Git。在你自己的项目目录里，用 Git Bash、macOS 或 Linux 终端运行：
+先备好 Python 3.9 以上和 Git。系统里只有 `python3` 的，把 `python` 换成 `python3`。在你自己的项目目录里，用 Git Bash、macOS 或 Linux 终端运行：
 
 ```bash
 git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook
