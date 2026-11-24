@@ -95,7 +95,7 @@ python -c "import os; print(all(k in os.environ for k in ('FLEET_API_BASE','FLEE
 
 ## 格式来源
 
-- [Claude 插件清单](https://code.claude.com/docs/en/plugins-reference)和[插件市场](https://code.claude.com/docs/en/plugin-marketplaces)。
+- [Claude 插件清单](https://code.claude.com/docs/en/plugins/manifest-reference)和[插件市场](https://code.claude.com/docs/en/plugins/create-marketplace)。
 - [metacodes 插件约定](https://github.com/metask-ai/metacodes/blob/main/doc/PLUGIN_ARCHITECTURE.md)、[技能发现](https://github.com/metask-ai/metacodes/blob/main/src/skills/runtime/catalog.zig)和[项目说明](https://github.com/metask-ai/metacodes/blob/main/src/core/memory/claudemd.zig)。
 - [OpenAI 技能格式](https://learn.chatgpt.com/docs/build-skills)、[兼容性清单](https://developers.openai.com/plugins/deploy/submission)和[非交互模式](https://learn.chatgpt.com/docs/non-interactive-mode)。
 - [Cursor 参考包](https://github.com/cursor/plugins/blob/main/pstack/.cursor-plugin/plugin.json)。

@@ -95,7 +95,7 @@ The package provides the following files in the formats published by each host. 
 
 ## Format sources
 
-- [Claude plugin manifest](https://code.claude.com/docs/en/plugins-reference) and [marketplaces](https://code.claude.com/docs/en/plugin-marketplaces).
+- [Claude plugin manifest](https://code.claude.com/docs/en/plugins/manifest-reference) and [marketplaces](https://code.claude.com/docs/en/plugins/create-marketplace).
 - [metacodes plugin contract](https://github.com/metask-ai/metacodes/blob/main/doc/PLUGIN_ARCHITECTURE.md), [skill discovery](https://github.com/metask-ai/metacodes/blob/main/src/skills/runtime/catalog.zig) and [project instructions](https://github.com/metask-ai/metacodes/blob/main/src/core/memory/claudemd.zig).
 - [OpenAI skill format](https://learn.chatgpt.com/docs/build-skills), [compatibility manifest](https://developers.openai.com/plugins/deploy/submission) and [non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode).
 - [Cursor reference package](https://github.com/cursor/plugins/blob/main/pstack/.cursor-plugin/plugin.json).
