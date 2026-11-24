@@ -4,11 +4,11 @@
 
 ## 把技能装进项目
 
-先备好 Python 3.9 以上和 Git。系统里只有 `python3` 的，把 `python` 换成 `python3`。在你自己的项目目录里，用 Git Bash、macOS 或 Linux 终端运行：
+先备好 Python 3.9 以上和 Git。系统里只有 `python3` 的，把 `python` 换成 `python3`。在你自己的项目目录里，用 Git Bash、PowerShell、macOS 或 Linux 终端运行：
 
 ```bash
-git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook
-python ~/fleet-handbook/install.py --lang zh --host all --project .
+git clone https://github.com/chenyuwang166-oss/fleet-handbook.git "$HOME/fleet-handbook"
+python "$HOME/fleet-handbook/install.py" --lang zh --host all --project .
 ```
 
 手册会下载到主目录，技能装进当前项目。以后给别的项目装，在那个项目目录里只跑第二行。英文入口用 `--lang en`。`--host all` 同时复制到 `.agents/skills/` 和 `.claude/skills/`；`--host agents` 只复制到 `.agents/skills/`；`--host claude` 只复制到 `.claude/skills/`。用 `--project /path/to/my-project` 可以指定另一个项目，默认目标是当前目录。

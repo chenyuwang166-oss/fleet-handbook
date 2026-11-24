@@ -4,11 +4,11 @@ English | [简体中文](README.zh-CN.md)
 
 ## Copy skills into a project
 
-Python 3.9+ and Git must already be installed. If your system has only `python3`, use it in place of `python`. Run this from your own project directory in Git Bash, macOS or Linux:
+Python 3.9+ and Git must already be installed. If your system has only `python3`, use it in place of `python`. Run this from your own project directory in Git Bash or PowerShell, or in a terminal on macOS or Linux:
 
 ```bash
-git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook
-python ~/fleet-handbook/install.py --lang en --host all --project .
+git clone https://github.com/chenyuwang166-oss/fleet-handbook.git "$HOME/fleet-handbook"
+python "$HOME/fleet-handbook/install.py" --lang en --host all --project .
 ```
 
 The handbook is cloned into your home directory, and the skills are installed into your current project. To install into another project later, run only the second line from that project's directory. For Chinese entrypoints use `--lang zh`. `--host all` copies to both `.agents/skills/` and `.claude/skills/`; `--host agents` copies only to `.agents/skills/`; `--host claude` copies only to `.claude/skills/`. Use `--project /path/to/my-project` to specify another project. The default destination is the current directory.

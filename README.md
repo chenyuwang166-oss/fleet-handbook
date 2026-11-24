@@ -42,14 +42,14 @@ Use [Build a fleet for my project](#build-a-fleet-for-my-project) to set up role
 <a name="start-with-a-decision-in-your-project"></a>
 ## Build a fleet for my project
 
-You can start with one AI tool. Have Python 3.9 or later and Git ready. From your own project directory, run this in Git Bash, or in a terminal on macOS or Linux. If your system has only `python3`, use it in place of `python`.
+You can start with one AI tool. Have Python 3.9 or later and Git ready. From your own project directory, run this in Git Bash or PowerShell, or in a terminal on macOS or Linux. If your system has only `python3`, use it in place of `python`.
 
 ```bash
-git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook
-python ~/fleet-handbook/install.py --lang en --host all --project .
+git clone https://github.com/chenyuwang166-oss/fleet-handbook.git "$HOME/fleet-handbook"
+python "$HOME/fleet-handbook/install.py" --lang en --host all --project .
 ```
 
-The handbook is downloaded to your home directory. `--host all` installs the nine skills in `.claude/skills/` and `.agents/skills/` in the current project and preserves existing files. To install them in another project later, open that project and run `python ~/fleet-handbook/install.py --lang en --host all --project .`. To install with a specific AI tool, see the [installation guide](install/README.md). For which tools we tested and how each test turned out, see [`TESTING.md`](TESTING.md). To have your AI install them for you, give it the repository URL and ask it to read [`AGENTS.md`](AGENTS.md) first.
+The handbook is downloaded to your home directory. `--host all` installs the nine skills in `.claude/skills/` and `.agents/skills/` in the current project and preserves existing files. To install them in another project later, open that project and run `python "$HOME/fleet-handbook/install.py" --lang en --host all --project .`. To install with a specific AI tool, see the [installation guide](install/README.md). For which tools we tested and how each test turned out, see [`TESTING.md`](TESTING.md). To have your AI install them for you, give it the repository URL and ask it to read [`AGENTS.md`](AGENTS.md) first.
 
 The handbook and skills are free under the MIT license. Your AI tools are not: you pay for your tool's subscription, and once you connect a second provider, it bills at its own rates; API use is billed by usage. Whether to add that cost is your call.
 
