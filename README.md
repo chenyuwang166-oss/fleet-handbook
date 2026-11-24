@@ -45,7 +45,8 @@ Use [Build a fleet for my project](#build-a-fleet-for-my-project) to set up role
 You can start with one AI tool. Have Python 3.9 or later and Git ready. From your own project directory, run this in Git Bash, or in a terminal on macOS or Linux. If your system has only `python3`, use it in place of `python`.
 
 ```bash
-git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook && python ~/fleet-handbook/install.py --lang en --host all --project .
+git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook
+python ~/fleet-handbook/install.py --lang en --host all --project .
 ```
 
 The handbook is downloaded to your home directory. `--host all` installs the nine skills in `.claude/skills/` and `.agents/skills/` in the current project and preserves existing files. To install them in another project later, open that project and run `python ~/fleet-handbook/install.py --lang en --host all --project .`. To install with a specific AI tool, see the [installation guide](install/README.md). For which tools we tested and how each test turned out, see [`TESTING.md`](TESTING.md). To have your AI install them for you, give it the repository URL and ask it to read [`AGENTS.md`](AGENTS.md) first.

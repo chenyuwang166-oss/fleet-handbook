@@ -7,10 +7,11 @@
 先备好 Python 3.9 以上和 Git。在你自己的项目目录里，用 Git Bash、macOS 或 Linux 终端运行：
 
 ```bash
-git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook && python ~/fleet-handbook/install.py --lang zh --host all --project .
+git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook
+python ~/fleet-handbook/install.py --lang zh --host all --project .
 ```
 
-手册会下载到主目录，技能装进当前项目。以后给别的项目装，在那个项目目录里只跑 `&&` 后半句。英文入口用 `--lang en`。`--host all` 同时复制到 `.agents/skills/` 和 `.claude/skills/`；`--host agents` 只复制到 `.agents/skills/`；`--host claude` 只复制到 `.claude/skills/`。用 `--project /path/to/my-project` 可以指定另一个项目，默认目标是当前目录。
+手册会下载到主目录，技能装进当前项目。以后给别的项目装，在那个项目目录里只跑第二行。英文入口用 `--lang en`。`--host all` 同时复制到 `.agents/skills/` 和 `.claude/skills/`；`--host agents` 只复制到 `.agents/skills/`；`--host claude` 只复制到 `.claude/skills/`。用 `--project /path/to/my-project` 可以指定另一个项目，默认目标是当前目录。
 
 安装器只写技能文件，不修改项目说明。同名且内容相同的技能文件保持原样；遇到不同内容，安装器会在写入前停止。切换语言或更新前，先自行保留或移走现有技能目录。安装器不删除读者文件。
 

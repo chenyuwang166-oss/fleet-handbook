@@ -43,7 +43,8 @@ JevBench 是公开的决策模型评测榜，测的是有明确类型的决定�
 一个 AI 工具就能开始。备好 Python 3.9 或更高版本和 Git，在自己的项目目录里用 Git Bash、macOS 或 Linux 终端运行下面的命令。系统里只有 `python3` 的，把 `python` 换成 `python3`。
 
 ```bash
-git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook && python ~/fleet-handbook/install.py --lang zh --host all --project .
+git clone https://github.com/chenyuwang166-oss/fleet-handbook.git ~/fleet-handbook
+python ~/fleet-handbook/install.py --lang zh --host all --project .
 ```
 
 手册会下载到主目录。`--host all` 把九个技能装进当前项目的 `.claude/skills/` 和 `.agents/skills/` 两个文件夹，不动项目里别的文件，也不覆盖已有文件。以后给别的项目装，在那个项目里运行 `python ~/fleet-handbook/install.py --lang zh --host all --project .`。
