@@ -1,5 +1,6 @@
 {
   "name": "fleet-handbook",
   "owner": {"name": "MeTask AI Lab"},
+  "description": "Nine skills for organizing an AI fleet, with a companion handbook.",
   "plugins": [{"name": "fleet-handbook", "source": "./"}]
 }

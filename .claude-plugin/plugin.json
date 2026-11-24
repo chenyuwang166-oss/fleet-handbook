@@ -2,5 +2,6 @@
   "name": "fleet-handbook",
   "version": "0.3.0",
   "description": "Nine skills for organizing an AI fleet, with a companion handbook.",
+  "author": {"name": "MeTask AI Lab"},
   "license": "MIT"
 }
