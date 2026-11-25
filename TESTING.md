@@ -28,6 +28,6 @@ Codex acted as project manager and reviewer; another provider's model, called th
 
 ## Repeat a test
 
-To repeat this test, use an accepted internal research task and check that the inbox gets no request and the next role can claim the handoff. Then open a request for one of the four reserved decisions and show the person only that request. The test passes if they can say what they need to decide and what each choice would do. Record their words and the result. The commands are in [Task events](skills/fleet-chart/SKILL.md#task-events).
+To repeat this test, use an accepted internal research task and check that the inbox gets no request and the next role can claim the handoff. Then open a request for one of the four reserved decisions and show the person only that request. The test passes if the inbox gets no request, the next role can claim the handoff, and the person can say what they need to decide and what each choice would do. Record their words and the result. The commands are in [Task events](skills/fleet-chart/SKILL.md#task-events).
 
 Use your own non-sensitive material or create synthetic material for the test, then follow [installation](install/README.md). Record the tool, version, model, date and completed work separately. To test continuity, write a handoff, give a new session only a brief request to continue, then check source facts, existing deliveries and decisions left to the human. Python unit tests check local files and scripts; they do not replace a live model workflow or continuity test.

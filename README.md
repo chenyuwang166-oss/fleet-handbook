@@ -92,7 +92,7 @@ Once your fleet is in place, choose a decision you need to make now, such as wha
 
 To see who is waiting on whom, ask `fleet-chart` to make a board, a web page built from your project’s records, then open `fleet/board.html` in your browser.
 
-The board asks you to decide only four things: direction, external commitments, spending and deletion. Each request states what you need to decide and what each choice would do. You answer in the conversation, and the board records it. Everything else is decided by the acceptor (the member who checks work against the agreed criteria), and the next role carries on. To view it in a browser, run the [local board service](skills/fleet-chart/SKILL.md#task-events) and open the one-time login link it prints.
+The board asks you to decide only four things: direction, external commitments, spending and deletion. Each request states what you need to decide and what each choice would do. You answer in the conversation, and the board records it. The board leaves other decisions to the acceptor (the member who checks work against the agreed criteria) unless you step in, and the next role carries on. To view it in a browser, run the [local board service](skills/fleet-chart/SKILL.md#task-events) and open the one-time login link it prints.
 
 ## Hand back the evidence so the next member can take over
 
