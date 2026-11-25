@@ -178,6 +178,15 @@ class FleetEventTests(unittest.TestCase):
         self.assertIsNone(chain['error'], chain)
         return [event for event in chain['events'] if event['type'] == kind]
 
+    def accepted_handoff(self, task=TASK):
+        _, _, received, decision = self.pending_acceptance('passed', task)
+        accepted = self.append('acceptance_decided', received, 'Editor', decision, task)['receipt']
+        return accepted['event_id'], dict(handoff_id=events.handoff_id(accepted), receiver_role='Archive')
+
+    def request_approval(self, name, task=TASK, category='internal_review_only', default='hold'):
+        payload = dict(approval_payload(name, category), default_action=default, due_at='2000-01-01T00:00:00Z')
+        return self.created('approval_requested', self.freeze(name, task), 'Coordinator', payload, task)
+
     def cli(self, *args):
         return subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), *map(str, args)],
                               cwd=self.project, capture_output=True, encoding='utf-8',
@@ -483,6 +492,89 @@ class FleetEventTests(unittest.TestCase):
                     'handoff_id': events.handoff_id(accepted)}, action)
                 self.created('followup_completed', claim, 'Archive',
                              {'result_ref': 'result.md', 'action': action}, action)
+
+    def test_claim_waits_for_every_approval_across_processes(self):
+        acceptance, claim = self.accepted_handoff()
+        requests = {name: self.request_approval(name) for name in ('check-format', 'check-content')}
+        command = ('claim', '--project', self.project, '--task-id', TASK, '--actor-role', 'Archive',
+                   '--responds-to', acceptance, '--payload', json.dumps(claim), '--base-rev')
+        for name, request in requests.items():
+            state = events.read_task(self.project, TASK)
+            head = state['head']
+            with self.assertRaisesRegex(ValueError, name):
+                events.validate_new(self.project, state['events'], 'handoff_claimed', acceptance,
+                                    'Archive', claim, None, OBSERVED)
+            denied = self.cli_json(*command, head, code=2)
+            self.assertIn(name + ' (pending)', denied['error'])
+            self.assertEqual(self.records('handoff_claimed'), [])
+            self.created('approval_decided', request, 'human',
+                         dict(choice='approve', case_id=name, reason='Checked'), actor_source='local_page')
+        head = events.read_task(self.project, TASK)['head']
+        first = self.cli_json(*command, head)
+        self.assertEqual(first['status'], 'created')
+        request = self.request_approval('later-review')
+        blocked_retry = self.cli_json(*command, head, code=3)
+        self.assertIn('later-review (pending)', blocked_retry['error'])
+        with self.assertRaisesRegex(ValueError, 'later-review'):
+            self.append('handoff_claimed', acceptance, 'Archive', claim)
+        with self.assertRaisesRegex(ValueError, 'later-review'):
+            self.append('handoff_claimed', acceptance, 'Reviewer', dict(claim, receiver_role='Reviewer'))
+        history = self.cli_json('show', '--project', self.project, '--task-id', TASK)['events']
+        self.assertIn(first['receipt'], history)
+        self.created('approval_decided', request, 'human', dict(
+            choice='approve', case_id='later-review', reason='Checked'), actor_source='local_page')
+        retry = self.cli_json(*command, head)
+        self.assertEqual(retry['status'], 'duplicate')
+        self.assertEqual(retry['receipt'], first['receipt'])
+        self.assertEqual(self.records('handoff_claimed'), [first['receipt']])
+
+    def test_refusal_return_and_expired_defaults_keep_claim_blocked(self):
+        for outcome in ('reject', 'return', 'hold', 'escalate'):
+            with self.subTest(outcome=outcome):
+                acceptance, claim = self.accepted_handoff(outcome)
+                name = 'check-report'
+                request = self.request_approval(name, outcome, default=outcome if outcome == 'escalate' else 'hold')
+                if outcome in ('reject', 'return'):
+                    self.created('approval_decided', request, 'human', dict(
+                        choice=outcome, case_id=name, reason='Needs revision'), outcome, actor_source='local_page')
+                else:
+                    self.created('default_applied', request, 'Coordinator', {'action': outcome}, outcome)
+                with self.assertRaises(ValueError) as error:
+                    self.append('handoff_claimed', acceptance, 'Archive', claim, outcome)
+                self.assertIn('{} ({})'.format(name, outcome), str(error.exception))
+                shown = self.cli_json('show', '--project', self.project, '--task-id', outcome)['handoffs']
+                self.assertEqual(shown[0]['approval_blockers'], [dict(request_id=name, status=outcome)])
+                self.assertEqual(self.records('handoff_claimed', outcome), [])
+
+    def test_execution_receipt_cannot_release_claim_or_block_another_task(self):
+        acceptance, claim = self.accepted_handoff()
+        request = self.request_approval('send-report', category='external_send')
+        self.created('execution_receipted', request, 'Coordinator', dict(
+            execution_ref='result.md', outcome='Completed'), actor_source='execution_session')
+        with self.assertRaisesRegex(ValueError, 'send-report'):
+            self.append('handoff_claimed', acceptance, 'Archive', claim)
+        other = 'summary'
+        acceptance, claim = self.accepted_handoff(other)
+        self.created('handoff_claimed', acceptance, 'Archive', claim, other)
+
+    def test_request_winning_a_claim_race_blocks_retry(self):
+        acceptance, claim = self.accepted_handoff()
+        case = 'check-summary'
+        head = self.freeze(case)
+        write_slot = events._write_slot
+
+        def request_wins(directory, record):
+            if record['type'] == 'handoff_claimed':
+                self.created('approval_requested', head, 'Coordinator', approval_payload(case, 'internal_review_only'))
+            return write_slot(directory, record)
+
+        with patch.object(events, '_write_slot', request_wins):
+            lost = self.append('handoff_claimed', acceptance, 'Archive', claim)
+        self.assertEqual(lost['status'], 'conflict')
+        self.assertIn(case, lost['error'])
+        with self.assertRaisesRegex(ValueError, case):
+            self.append('handoff_claimed', acceptance, 'Archive', claim)
+        self.assertEqual(self.records('handoff_claimed'), [])
 
     def test_unlisted_actions_cannot_open_change_or_replay_a_handoff(self):
         blocked = ('publish', 'pay', 'send_email', 'remove', 'ExternalSend', 'unlisted')

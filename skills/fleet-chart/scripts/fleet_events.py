@@ -205,20 +205,34 @@ def list_tasks(project):
     return tasks
 
 
-def _prior_result(state, event_id, base_rev, directory, review=False):
+def _prior_result(state, event_id, base_rev, directory, event_type, responds_to, payload):
     if state['error']:
         raise ValueError('task stream is damaged: ' + state['error'])
-    for record in state['events']:
-        same_review = review and record['type'] == 'review_recorded' and _record_event_id(record) == event_id
+    events = state['events']
+    for record in events:
+        same_review = event_type == record['type'] == 'review_recorded' and _record_event_id(record) == event_id
         if record['event_id'] == event_id or same_review:
-            if record['type'] in HANDOFF_EVENTS:
-                _check_handoff_actions(state['events'], record['type'], record['responds_to'], record['payload'])
-            # A writer can die immediately after link() and before its directory fsync.
-            _sync_directory(directory)
-            return dict(status='duplicate', receipt=record, current_rev=state['head'])
-    if state['head'] != base_rev:
+            break
+    else:
+        record = None
+    stale = state['head'] != base_rev
+    if record is None and not stale:
+        return None
+    if event_type == 'handoff_claimed':
+        message = _claim_block_reason(events)
+        if message:
+            if stale:
+                return dict(status='conflict', code=409, current_rev=state['head'], error=message)
+            raise ValueError(message)
+    if event_type in HANDOFF_EVENTS:
+        _check_handoff_actions(events, event_type, responds_to, payload)
+    if record is None:
         return dict(status='conflict', code=409, current_rev=state['head'])
-    return None
+    if record['type'] in HANDOFF_EVENTS:
+        _check_handoff_actions(events, record['type'], record['responds_to'], record['payload'])
+    # A writer can die immediately after link() and before its directory fsync.
+    _sync_directory(directory)
+    return dict(status='duplicate', receipt=record, current_rev=state['head'])
 
 
 def normalize_snapshot(payload):
@@ -328,10 +342,7 @@ def append_event(project, task_id, event_type, responds_to, base_rev, actor_role
         raise ValueError('occurred_at needs a timestamp ending in Z or ±HH:MM')
     directory = project / 'fleet' / 'events' / 'tasks' / key
     state = _read_stream(directory, task_id)
-    if event_type in HANDOFF_EVENTS:
-        _check_handoff_actions(state['events'], event_type, responds_to, payload)
-    review = event_type == 'review_recorded'
-    if review:
+    if event_type == 'review_recorded':
         _text(payload.get('provider'), 'provider')
     reported = event_type == 'delivery_submitted' and _reported_fingerprints(payload)
     try:
@@ -344,7 +355,7 @@ def append_event(project, task_id, event_type, responds_to, base_rev, actor_role
         event_id = event_key(task_id, event_type, responds_to, actor_role, payload)
     except (KeyError, TypeError, IndexError) as exc:
         raise ValueError('invalid payload: ' + str(exc)) from exc
-    prior = _prior_result(state, event_id, base_rev, directory, review)
+    prior = _prior_result(state, event_id, base_rev, directory, event_type, responds_to, payload)
     if prior:
         return prior
     if state['events']:
@@ -370,7 +381,7 @@ def append_event(project, task_id, event_type, responds_to, base_rev, actor_role
         return dict(status='created', receipt=record, current_rev=event_id)
     # Never rebase after a lost race. Only the caller can reassess a different winner.
     latest = _read_stream(directory, task_id)
-    prior = _prior_result(latest, event_id, base_rev, directory, review)
+    prior = _prior_result(latest, event_id, base_rev, directory, event_type, responds_to, payload)
     if prior is None:
         raise ValueError('occupied event slot disappeared')
     return prior
@@ -472,12 +483,12 @@ def _rooted_path(project, ref, roots):
     return path
 
 
-def file_sha256(project, ref, roots=None):
+def file_sha256(project, ref, roots=None, *, allow_empty=False):
     path = _rooted_path(project, ref, roots)
     fingerprint = hashlib.sha256()
     with path.open('rb') as stream:
         block = stream.read(1024 * 1024)
-        if not block:
+        if not block and not allow_empty:
             raise ValueError('empty original: ' + str(path))
         while block:
             fingerprint.update(block)
@@ -678,6 +689,7 @@ def _check_handoff_actions(events, event_type, responds_to, payload):
 
 
 def _validate_acceptance(events, parent, actor, payload):
+    _check_handoff_actions(events, 'acceptance_decided', parent['event_id'], payload)
     delivery = _open_delivery(events, parent['responds_to'])
     dispatch = _latest(events, 'task_dispatched')['payload']
     acceptors = dispatch['acceptor']
@@ -736,7 +748,41 @@ def _validate_answer(events, event_type, parent, payload):
             raise ValueError('request is not due')
 
 
+def handoff_approval_blockers(events):
+    """Return the task's requests that have not received an explicit approval."""
+    answers = {event['responds_to']: event for event in events
+               if event['type'] in ('approval_decided', 'default_applied')}
+    blockers = []
+    for request in events:
+        if request['type'] != 'approval_requested':
+            continue
+        answer = answers.get(request['event_id'])
+        status = 'pending'
+        if answer is not None:
+            if answer['type'] == 'approval_decided':
+                status = answer['payload']['choice']
+                if status == 'approve':
+                    continue
+            else:
+                status = answer['payload']['action']
+        blockers.append(dict(request_id=request['payload']['request_id'], status=status))
+    return blockers
+
+
+def _claim_block_reason(events):
+    blockers = handoff_approval_blockers(events)
+    if blockers:
+        return 'Handoff requires approval of: ' + ', '.join(
+            '{request_id} ({status})'.format(**blocker) for blocker in blockers)
+    return None
+
+
 def _validate_handoff(events, event_type, parent, actor, payload):
+    if event_type == 'handoff_claimed':
+        message = _claim_block_reason(events)
+        if message:
+            raise ValueError(message)
+    _check_handoff_actions(events, event_type, parent['event_id'], payload)
     if _has_reply(events, parent['event_id'], event_type):
         raise ValueError('handoff has already been handled')
     if event_type == 'handoff_claimed':
@@ -938,7 +984,12 @@ def handoffs(events):
         # Keep historical records visible without offering a legacy external action to the next role.
         if not _matches_internal_action(payload, pending[key]['action']):
             excluded.add(key)
-    return [entry for key, entry in pending.items() if key not in excluded]
+    entries = [entry for key, entry in pending.items() if key not in excluded]
+    blockers = handoff_approval_blockers(events)
+    for entry in entries:
+        if entry['status'] == 'pending' and blockers:
+            entry['approval_blockers'] = blockers
+    return entries
 
 
 def show_task(project, task_id, roots=None):
@@ -953,7 +1004,8 @@ def show_task(project, task_id, roots=None):
             continue
         for ref in relocated.get(event['event_id'], event['payload']['artifact_refs']):
             try:
-                status = 'verified' if file_sha256(project, ref, roots) == ref['sha256'] else 'changed'
+                current = file_sha256(project, ref, roots, allow_empty=True)
+                status = 'verified' if current == ref['sha256'] else 'changed'
             except (OSError, RuntimeError, ValueError):
                 status = 'unavailable'
             artifacts.append(dict(delivery_id=event['event_id'], item_id=ref['item_id'],

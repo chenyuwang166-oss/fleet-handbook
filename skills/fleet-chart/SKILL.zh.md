@@ -29,7 +29,9 @@ python -X utf8 skills/fleet-chart/scripts/fleet_chart.py /path/to/my-project/fle
 
 交件重投保留原回应对象。交付项编号、原件和回单字节相同，改名后或验收后重投仍取回首次回执。带上每个原件的 `sha256` 和首次回执里的 `receipt_sha256`，即使文件已删除，也能取回该回执。退回后再交，回应那条退回事件，登记为新的一件，可重新签收。复核时用 `provider` 填写实际复核厂商。
 
-下一岗动作限 `archive`、`revise`、`reassign`、`review`、`prepare`（在项目内准备待人审的材料）、`hold`、`escalate`、`record`。对外发送、花钱、删除、推送等事项先立请示，在执行会话确认，板上用 `execution-receipt` 登记结果。
+下一岗动作限 `archive`、`revise`、`reassign`、`review`、`prepare`（在项目内准备待人审的材料）、`hold`、`escalate`、`record`。对外发送、花钱、删除、推送等事项先立请示，在执行会话确认，用命令行 `execution-receipt` 登记结果。
+
+运行 `python -X utf8 skills/fleet-chart/scripts/fleet_board_server.py --project <项目目录>`，打开终端打印的一次性登录链接。链接从启动时起 30 分钟内可用一次，会话从登录时起有效 30 分钟。需要新链接时，按 Ctrl+C 停止服务后重新启动。网页可查任务单、原件、收件箱和值守记录。只有交给人的内部审阅请示可以在网页上批准、拒绝或退回，并须填写理由。“本机页面，未核身份”表示回执记录了答复来自本机网页，具体由谁操作未经核实。对外事项到执行会话确认。同一张单有请示时，须等每件都获明确批准，下一岗才能签领。拒绝、退回或超期按默认做法处理，都会挡住签领。
 
 ## 周报卡和存成图片
 

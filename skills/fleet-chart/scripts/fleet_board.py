@@ -38,21 +38,26 @@ LABELS = {
 STATES = ('dispatched', 'running', 'received', 'pending', 'passed', 'returned', 'missing', 'unknown')
 EN_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
 NOTES_SUFFIXES = ('-notes.md', '-说明.md')
+def sibling_module(name):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(name + '.py'))
+    module = importlib.util.module_from_spec(spec)
+    bytecode = sys.dont_write_bytecode
+    try:
+        sys.dont_write_bytecode = True
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = bytecode
+    return module
+
+
+events_api = sibling_module('fleet_events')
 _chart = None
 
 
 def roster_rows(text, language):
     global _chart
     if _chart is None:
-        spec = importlib.util.spec_from_file_location('_fleet_board_chart', Path(__file__).with_name('fleet_chart.py'))
-        module = importlib.util.module_from_spec(spec)
-        bytecode = sys.dont_write_bytecode
-        try:
-            sys.dont_write_bytecode = True
-            spec.loader.exec_module(module)
-        finally:
-            sys.dont_write_bytecode = bytecode
-        _chart = module
+        _chart = sibling_module('fleet_chart')
     return _chart.read_roster(text, lang=language)
 
 
@@ -536,6 +541,134 @@ def natural_key(value):
                  for part in re.split(r'(\d+)', value))
 
 
+EVENT_TITLES = {
+    'context_frozen': ('依据已冻结', 'Context frozen'),
+    'task_dispatched': ('派出', 'Dispatched'), 'run_started': ('开跑', 'Run started'),
+    'run_finished': ('跑完', 'Run finished'), 'delivery_submitted': ('交件', 'Delivery submitted'),
+    'delivery_received': ('签收', 'Delivery received'), 'review_recorded': ('复核', 'Independent review'),
+    'passed': ('验收通过', 'Accepted'), 'returned': ('退回', 'Returned'),
+    'handoff_claimed': ('后续已签领', 'Follow-up claimed'), 'followup_completed': ('后续办毕', 'Follow-up completed'),
+    'approval_requested': ('请示', 'Approval requested'), 'approval_decided': ('批复', 'Decision recorded'),
+    'default_applied': ('已按默认动作处理', 'Default applied'), 'execution_receipted': ('执行回执', 'Execution receipt'),
+    'awaiting_receipt': ('已交，待签收', 'Submitted, awaiting receipt'), 'unknown': ('看不出', 'Unknown'),
+}
+CHOICES = {'approve': ('批准', 'Approve'), 'reject': ('拒绝', 'Reject'), 'return': ('退回', 'Return')}
+HANDOFF_REASONS = {
+    'pending': ('等批复', 'Awaiting approval'), 'reject': ('请示已被拒绝', 'Request rejected'),
+    'return': ('请示已被退回', 'Request returned'), 'hold': ('超期默认暂缓', 'Default hold after expiry'),
+    'escalate': ('超期默认上报', 'Default escalation after expiry'),
+}
+ORIGINAL_MISSING = ('原件缺失', 'Original missing')
+REQUEST_REPLIES = ('approval_decided', 'default_applied', 'execution_receipted')
+EVENT_CSS = """
+.work-row>details{grid-column:1/-1}.event-fields{display:grid;grid-template-columns:minmax(6em,max-content) minmax(0,1fr);
+gap:3px 14px;margin:6px 0}.event-fields dt{font-weight:600}.event-fields dd{margin:0;overflow-wrap:anywhere}
+.waiting details,.waiting a{color:inherit}.waiting a{text-decoration:underline}form{margin:8px 0}
+button{font:inherit;padding:3px 9px;cursor:pointer}.evidence,.work-row li,.done-row li{overflow-wrap:anywhere}
+"""
+
+
+def artifact_id(delivery_id, item_id):
+    return events_api.digest([delivery_id, item_id])
+
+
+def delivery_originals(events):
+    relocated = {e['responds_to']: e['payload']['artifact_refs'] for e in events
+                 if e['type'] == 'delivery_received' and 'artifact_refs' in e['payload']}
+    for event in events:
+        if event['type'] == 'delivery_submitted':
+            for ref in relocated.get(event['event_id'], event['payload']['artifact_refs']):
+                yield event, ref
+
+
+def task_event_records(streams, legacy):
+    """Replace only explicitly bound briefs. An event task always has its own identity."""
+    files = {task['file']: task for task in legacy}
+    by_id = {}
+    for task in legacy:
+        match = re.search(r'(?im)^\s*(?:[-*]\s+)?(?:task_id|任务单号)\s*[:：=]\s*(.+?)\s*$', task['brief'])
+        if match:
+            by_id.setdefault(match[1].strip(' \x60'), []).append(task)
+    bound, tasks = set(), []
+    for stream in streams:
+        events = stream['events']
+        task_id = stream['task_id'] or stream['task_key']
+        dispatch = next((e['payload'] for e in events if e['type'] == 'task_dispatched'), {})
+        brief_ref = Path(dispatch.get('brief_ref', '')).as_posix().removeprefix('fleet/')
+        explicit = by_id.get(task_id, [])
+        bound.update(task['group'] for task in explicit)
+        brief = files.get(brief_ref) or (explicit[-1] if explicit else None)
+        if brief:
+            bound.add(brief['group'])
+        stage, acceptance = 'unknown', None
+        next_role, received, reviewed = dispatch.get('next_role'), False, False
+        # Ignore stale handoffs and unsafe assignments retained by older event streams.
+        handoffs = {h['acceptance_id']: h for h in events_api.handoffs(events)
+                    if h['action'] in events_api.INTERNAL_ACTIONS}
+        first_review = first_acceptance = None
+        for event in events:
+            kind, payload = event['type'], event['payload']
+            if kind == 'task_dispatched':
+                stage = kind
+            elif kind in ('run_started', 'run_finished'):
+                if stage in ('task_dispatched', 'run_started', 'run_finished') or (
+                        kind == 'run_started' and acceptance and acceptance['payload']['decision'] == 'returned'):
+                    stage = kind
+            elif kind == 'delivery_submitted':
+                stage, received, reviewed, acceptance = 'awaiting_receipt', False, False, None
+            elif kind == 'delivery_received':
+                received = True
+                stage = 'review_recorded' if reviewed else kind
+            elif kind == 'review_recorded':
+                if first_review is None:
+                    first_review = payload['verdict']
+                reviewed = True
+                if received:
+                    stage = kind
+            elif kind == 'acceptance_decided':
+                stage, acceptance = payload['decision'], event
+                next_role = payload['next_role']
+                if first_acceptance is None:
+                    first_acceptance = stage
+            elif kind in ('handoff_claimed', 'followup_completed') and acceptance:
+                handoff = handoffs.get(acceptance['event_id'], {})
+                if event['event_id'] in (handoff.get('claim_id'), handoff.get('completion_id')):
+                    stage = kind
+        passed = acceptance and acceptance['payload']['decision'] == 'passed'
+        blocked_handoffs = [h for h in handoffs.values() if h.get('approval_blockers')]
+        blocked = bool(stream['error'] or blocked_handoffs or (acceptance and acceptance['payload']['decision'] == 'returned'))
+        state = {'task_dispatched': 'dispatched', 'run_started': 'running'}.get(stage, stage)
+        tasks.append(dict(task_id=task_id, file=brief['file'] if brief else task_id,
+                          title=brief['title'] if brief else dispatch.get('goal', task_id),
+                          group='event:' + stream['task_key'], stream=stream, dispatch=dispatch,
+                          role=dispatch.get('assignee'), next_role=next_role, state=state, stage=stage, blocked=blocked,
+                          passed_at=date.fromisoformat(acceptance['occurred_at'][:10]) if passed else None,
+                          blocked_handoffs=blocked_handoffs, first_pass=first_review == first_acceptance == 'passed'))
+    return [task for task in legacy if task['group'] not in bound] + tasks
+
+
+def requests_in(streams):
+    for stream in streams:
+        replies = {e['responds_to'] for e in stream['events'] if e['type'] in REQUEST_REPLIES}
+        for event in stream['events']:
+            if event['type'] == 'approval_requested':
+                yield stream, event, event['event_id'] not in replies
+
+
+def board_waiting(card, today, requests):
+    waiting, notes = waiting_partition(card, today)
+    # Request IDs are unique within a task. A card entry with an ambiguous ID stays visible.
+    counts = {}
+    for _, event, _ in requests:
+        name = event['payload']['request_id']
+        counts[name] = counts.get(name, 0) + 1
+        counts[event['event_id']] = 1
+    def linked(item):
+        marker = re.search(r'(?:^|[\s[(])request_id\s*[:=：]\s*[\x60"]?([^\s\]\x60"；;,)]+)', item['raw'], re.I)
+        return marker and counts.get(marker[1]) == 1
+    return [item for item in waiting if not linked(item)], notes
+
+
 def task_overview(tasks, today):
     """One current state per task, shared by the page and status line."""
     groups = {}
@@ -551,6 +684,17 @@ def task_overview(tasks, today):
         return pair[1]['date'], natural_key(pair[1]['file'])
 
     for members in groups.values():
+        if 'stream' in members[0]:
+            task = members[0]
+            when = task['passed_at']
+            if not when or task['stream']['error']:
+                active.append(task)
+            elif today - timedelta(days=6) <= when <= today:
+                done_items.append((task, dict(date=when, file=task['file'], fallback=False)))
+                firsts.append(task['first_pass'])
+            elif when < today and task['blocked_handoffs']:
+                active.append(task)
+            continue
         latest_task = max(members, key=lambda task: (version(task), bool(task['note_problem']), bool(task['reports']),
                                                      task['state'] != 'unknown', task['file']))
         if latest_task['note_problem'] or not latest_task['reports']:
@@ -581,11 +725,8 @@ def task_overview(tasks, today):
     return active, done_items, ratio
 
 
-def render(project, lang=None, today=None):
-    lang = project_language(project, lang)
-    today = as_today(today)
-    project = Path(project)
-    fleet, labels = project / 'fleet', LABELS[lang]
+def display_escaper(project, lang):
+    labels = LABELS[lang]
 
     def clean(value):
         value = str(value)
@@ -595,10 +736,311 @@ def render(project, lang=None, today=None):
         value = re.sub(r"(?<![\w:/<])/(?:[^/\s`<>\"'|；，。)]+/)*[^/\s`<>\"'|；，。)]+", labels['relative'], value)
         return value
 
-    def h(value):
-        return escape(clean(value), quote=True)
+    return lambda value: escape(clean(value), quote=True)
+
+
+def card_settings(card):
+    """Read named card fields and table cells, excluding fenced examples."""
+    values, fenced = {}, False
+    for line in card.splitlines():
+        if re.match(r'^\s*(?:\x60{3}|~~~)', line):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        line = re.sub(r'^\s*[-*+]\s+', '', line).strip().strip('|').replace('**', '').strip()
+        pair = re.match(r'(\x60?[^:：|=\x60]+\x60?)\s*[:：|=]\s*(.+)$', line)
+        if pair:
+            values[pair[1].strip(' \x60').casefold()] = pair[2].strip().strip('\x60"\'')
+    return values
+
+
+def watch_records(project, card):
+    fields = card_settings(card)
+    record = fields.get('recordpath')
+    records, bad_lines = {}, []
+    if not record:
+        return fields, records, bad_lines
+    try:
+        path = events_api._rooted_path(project, record, None)
+        with path.open('rb') as handle:
+            for number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                try:
+                    check = json.loads(line.decode('utf-8-sig'))
+                    if not (isinstance(check, dict) and isinstance(check.get('check_id'), str)
+                            and check['check_id'].strip() and events_api.valid_timestamp(check.get('check_time'))
+                            and check.get('check_status') in ('ok', 'failed')):
+                        raise ValueError('invalid watcher check')
+                    records[check['check_id']] = check
+                except (ValueError, UnicodeError):
+                    if line.endswith(b'\n'):
+                        bad_lines.append(number)
+    except (OSError, ValueError, RuntimeError):
+        bad_lines.append(None)
+    return fields, records, bad_lines
+
+
+def wake_time(value):
+    if not value:
+        return None
+    # Accept a written absolute time. An interval or time without a zone cannot establish a wake.
+    value = re.sub(r'(?:[(（]?\s*(?:拟定|提议|已确认|proposed|confirmed)\s*[)）]?)', '', value, flags=re.I).strip()
+    match = re.fullmatch(r'(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d(?::\d\d(?:\.\d+)?)?)\s*'
+                         r'(UTC|GMT|Z|(?:UTC|GMT)?[+-]\d\d:\d\d|[A-Za-z][A-Za-z0-9_+-]*(?:/[A-Za-z0-9_+-]+)+)',
+                         value, re.I)
+    if not match:
+        return None
+    clock = match[2] + (':00' if len(match[2]) == 5 else '')
+    if '/' in match[3]:
+        wall_time = match[1] + 'T' + clock
+        if events_api.valid_timestamp(wall_time + 'Z'):
+            return wall_time + ' ' + match[3]
+        return None
+    zone = match[3].upper().removeprefix('UTC').removeprefix('GMT') or 'Z'
+    stamp = match[1] + 'T' + clock + zone
+    return stamp if events_api.valid_timestamp(stamp) else None
+
+
+class EventPage:
+    """The same escaped HTML fragments serve the offline board and the loopback reader."""
+
+    def __init__(self, project, lang, csrf_token=None, roots=None):
+        self.project, self.lang, self.csrf, self.roots = Path(project), lang, csrf_token, roots
+        self.h = display_escaper(self.project, lang)
+
+    def t(self, zh, en):
+        return zh if self.lang == 'zh' else en
+
+    def data(self, value):
+        if isinstance(value, (list, dict)):
+            value = json.dumps(value, ensure_ascii=False)
+        return self.h(value if value is not None else LABELS[self.lang]['unknown'])
+
+    def fields(self, rows):
+        return '<dl class="event-fields">' + ''.join('<dt>{}</dt><dd>{}</dd>'.format(self.t(zh, en), self.data(value))
+                                                     for zh, en, value in rows) + '</dl>'
+
+    def identity(self):
+        return self.t('本机页面，未核身份', 'Local page, identity unverified')
+
+    def offline(self):
+        return '<p>{}</p>'.format(self.t('起本机服务后才能在这里批', 'Start the local server to decide here.'))
+
+    def execution_only(self):
+        return self.t('请到执行的会话里确认。', 'Confirm in the execution session.')
+
+    def request(self, stream, event, pending, controls=False):
+        p = event['payload']
+        rows = [('事项', 'Subject', p['subject_ref']), ('类别', 'Action class', p['action_class']),
+                ('授权岗', 'Authorized role', p['authorized_role']), ('审批依据', 'Policy', p['policy_ref']),
+                ('推荐', 'Recommendation', p['recommendation']), ('理由', 'Reason', p['reason']),
+                ('选项', 'Options', p['options']), ('到期', 'Due', p['due_at']),
+                ('默认动作', 'Default', p['default_action']), ('决定编号', 'Case', p['case_id'])]
+        task_name = self.h(stream['task_id'])
+        if controls and self.csrf:
+            task_name = '<a href="/tasks/{}">{}</a>'.format(quote(stream['task_id'], safe=''), task_name)
+        out = ['<article class="wait-item undated"><div><strong>{} · {}</strong>'.format(
+            task_name, self.h(p['request_id'])), self.fields(rows)]
+        frozen = next((e['payload'] for e in stream['events'] if e['type'] == 'context_frozen'
+                       and e['payload']['case_id'] == p['case_id']), None)
+        if frozen:
+            out.append('<details><summary>{}</summary><div class="evidence">{}</div></details>'.format(
+                self.t('事前依据', 'Frozen observations'), self.data(frozen['before'])))
+        if p['action_class'] != 'internal_review_only':
+            out.append('<p>{}</p>'.format(self.execution_only()))
+        elif controls and pending and p['authorized_role'] == 'human' and not stream['error'] and self.csrf:
+            options = [choice for choice in CHOICES if choice in p['options']]
+            if options:
+                out.append('<form method="post" action="/requests/{}/decision">'.format(event['event_id']))
+                for name, value in [('csrf_token', self.csrf), ('base_rev', stream['head'])]:
+                    out.append('<input type="hidden" name="{}" value="{}">'.format(name, escape(value, quote=True)))
+                out.append('<label>{} <input name="reason" required></label> '.format(self.t('批复理由', 'Decision reason')))
+                for choice in options:
+                    out.append('<button name="choice" value="{}">{}</button> '.format(choice, self.t(*CHOICES[choice])))
+                out.append('<small>{}</small></form>'.format(self.identity()))
+        out.append('</div></article>')
+        return ''.join(out)
+
+    def inbox(self, requests):
+        return ''.join(self.request(s, e, pending, controls=True) for s, e, pending in requests if pending)
+
+    def execution_receipts(self, requests):
+        out = []
+        for stream, event, _ in requests:
+            for answer in stream['events']:
+                if answer['responds_to'] != event['event_id'] or answer['type'] != 'execution_receipted':
+                    continue
+                task_id = self.h(stream['task_id'])
+                if self.csrf:
+                    task_id = '<a href="/tasks/{}">{}</a>'.format(quote(stream['task_id'], safe=''), task_id)
+                out.append('<li>{} · {} · {} · {} · {}</li>'.format(
+                    task_id, self.h(event['payload']['request_id']), self.h(answer['occurred_at']),
+                    self.h(answer['payload']['outcome']), self.h(answer['payload']['execution_ref'])))
+        if out:
+            return '<details><summary>{}</summary><p>{}</p><ul>{}</ul></details>'.format(
+                self.t('执行回执', 'Execution receipts'), self.execution_only(), ''.join(out))
+        return ''
+
+    def blocked_handoffs(self, task):
+        notices = []
+        for handoff in task['blocked_handoffs']:
+            reasons = ['{} · {}'.format(self.t(*HANDOFF_REASONS[b['status']]), self.h(b['request_id']))
+                       for b in handoff['approval_blockers']]
+            notices.append('<p class="meta">{} · {} · {}</p>'.format(
+                self.t('下一岗暂不能签领', 'Handoff blocked'), self.h(handoff['next_role']), ' / '.join(reasons)))
+        return ''.join(notices)
+
+    def task(self, task):
+        stream = task['stream']
+        dispatch = task['dispatch']
+        out = [self.fields([('单号', 'Task ID', task['task_id']), ('目标', 'Goal', dispatch.get('goal')),
+                            ('执行人', 'Assignee', dispatch.get('assignee')), ('复核人', 'Reviewer', dispatch.get('reviewer')),
+                            ('验收人', 'Acceptor', dispatch.get('acceptor')), ('条件', 'Criteria', dispatch.get('criteria')),
+                            ('下一岗', 'Next role', task['next_role'])])]
+        if stream['error']:
+            out.append('<p>{} {}</p>'.format(self.t('记录损坏，以下仅为可核部分。', 'Damaged history; verified prefix shown.'),
+                                              self.h(stream['error'])))
+        for delivery, ref in delivery_originals(stream['events']):
+            try:
+                same = events_api.file_sha256(self.project, ref, self.roots, allow_empty=True) == ref['sha256']
+                status = self.t('指纹吻合', 'Verified') if same else self.t('指纹已变', 'Fingerprint changed')
+            except (OSError, RuntimeError, ValueError):
+                same, status = False, self.t(*ORIGINAL_MISSING)
+            name = '{} ({})'.format(self.h(ref['item_id']), self.h(ref['path']))
+            if self.csrf and same:
+                name = '<a href="/artifacts/{}">{}</a>'.format(artifact_id(delivery['event_id'], ref['item_id']), name)
+            out.append('<p class="evidence">{} {} · {} · {} · SHA-256 {}</p>'.format(
+                self.t('版本', 'Revision'), self.h(delivery['payload']['revision']), name, status, self.h(ref['sha256'])))
+        out.append('<ol>')
+        for event in stream['events']:
+            kind, p = event['type'], event['payload']
+            stage = p['decision'] if kind == 'acceptance_decided' else kind
+            out.append('<li>{} · {} · {}'.format(self.h(event['occurred_at']), self.t(*EVENT_TITLES[stage]), self.h(event['actor_role'])))
+            if kind == 'approval_requested':
+                out.append(self.request(stream, event, False))
+            elif kind == 'approval_decided':
+                out.append(' · {} · {} · {}'.format(self.t(*CHOICES[p['choice']]), self.h(p['reason']), self.identity()))
+            elif kind == 'review_recorded':
+                out.append(self.fields([('结论', 'Verdict', p['verdict']), ('审核理由', 'Review findings', p['checks']),
+                                        ('审核记录', 'Review record', p['review_ref'])]))
+            elif kind == 'acceptance_decided':
+                out.append(self.fields([('理由', 'Reason', p['reason']), ('未达条件', 'Unmet criteria', p.get('unmet_criteria', [])),
+                                        ('下一岗', 'Next role', p['next_role']), ('后续动作', 'Follow-up action', p['action'])]))
+            elif kind == 'execution_receipted':
+                out.append(' · {} · {} · {}'.format(self.h(p['outcome']), self.h(p['execution_ref']), self.execution_only()))
+            else:
+                info_fields = {'run_started': ('run_id', 'provider', 'model', 'effort'), 'run_finished': ('run_id', 'outcome', 'exit_status'),
+                               'delivery_submitted': ('revision',), 'default_applied': ('action',),
+                               'handoff_claimed': ('receiver_role',), 'followup_completed': ('result_ref',)}
+                out.extend(' · ' + self.data(p[k]) for k in info_fields.get(kind, ()))
+            out.append('</li>')
+        out.append('</ol>')
+        return ''.join(out)
+
+    def task_row(self, task, done=False):
+        title = self.h(task['title'])
+        if self.csrf and task['stream']['task_id']:
+            title = '<a href="/tasks/{}">{}</a>'.format(quote(task['task_id'], safe=''), title)
+        return ('<article class="{}{}" data-task="{}" data-status="{}" data-blocked="{}"><div><p class="title">{}</p>'
+                '<div class="meta">{}</div>{}</div><div class="stage"><span class="badge">{}</span></div>'
+                '<details><summary>{}</summary>{}</details></article>').format(
+                    'done-row' if done else 'work-row', ' blocked' if task['blocked'] else '', self.h(task['file']),
+                    self.h(task['state']), str(task['blocked']).lower(), title, self.h(task['role'] or ''), self.blocked_handoffs(task),
+                    self.t(*EVENT_TITLES[task['stage']]), self.t('任务单详情', 'Task details'), self.task(task))
+
+    def watch(self, card):
+        fields, checks, bad = watch_records(self.project, card)
+        def setting(*names):
+            return next((fields[name] for name in names if name in fields), None)
+        role = setting('watcher role', 'watch role', 'responsible role', '负责岗', '值守负责岗')
+        contact = setting('contact', 'watcher contact', '联系人')
+        confirmed = setting('confirmed next wake', 'next wake (confirmed)', '已确认下次唤醒', '下次唤醒（已确认）')
+        proposed = setting('proposed next wake', 'next wake (proposed)', '拟定下次唤醒', '下次唤醒（拟定）',
+                           '下次唤醒(拟定)', '拟定的下次唤醒')
+        written = setting('next wake', 'next_wake', '下次唤醒')
+        wake = wake_time(confirmed or proposed or written)
+        if wake and not confirmed:
+            status = setting('next wake status', 'next_wake_status', '唤醒状态')
+            confirmed_value = (status or '').strip().casefold() in ('confirmed', '已确认', '已核实')
+            if not status and written:
+                confirmed_value = bool(re.search(
+                    r'^(?:confirmed|已确认)\s+|[（(]\s*(?:confirmed|已确认)\s*[)）]\s*$', written, re.I))
+            if proposed or not confirmed_value:
+                wake += ' · ' + self.t('拟定', 'Proposed')
+        recent = sorted(checks.values(), key=lambda row: events_api._timestamp_key(row['check_time']), reverse=True)
+        success = next((row['check_time'] for row in recent if row['check_status'] == 'ok'), None)
+        failed = next((row for row in recent if row['check_status'] == 'failed'), {})
+        rows = [('负责岗', 'Watcher role', role), ('联系人', 'Contact', contact), ('下次唤醒', 'Next wake', wake),
+                ('最近一次成功', 'Last successful check', success), ('最近一次失败', 'Last failed check', failed.get('check_time')),
+                ('失败原因', 'Failure reason', failed.get('message'))]
+        out = [self.fields(rows)]
+        for number in bad:
+            message = (self.t('记录无法读取', 'Record unavailable') if number is None else
+                       self.t('坏行 {}', 'Invalid line {}').format(number))
+            out.append('<p>{}</p>'.format(message))
+        if recent:
+            latest = recent[0]
+            out.append('<details><summary>{}</summary>'.format(self.t('最近一次检查', 'Latest check')))
+            out.append(self.fields([(zh, en, latest.get(key)) for zh, en, key in (
+                ('检查编号', 'Check ID', 'check_id'), ('检查时间', 'Check time', 'check_time'),
+                ('检查结果', 'Check status', 'check_status'), ('经理在运行', 'Manager running', 'running'),
+                ('最近实质活动', 'Last activity', 'last_activity'), ('活动依据', 'Activity evidence', 'last_activity_evidence'),
+                ('停滞小时', 'Idle hours', 'idle_hours'), ('有排队工作', 'Queued work', 'queued'),
+                ('停滞事件', 'Stall event', 'idle_event'), ('提醒送达状态', 'Wake delivery', 'wake'),
+                ('提醒记录', 'Message', 'message'), ('人工询问', 'Human queries', 'human_queries'))]))
+            previous = next((c['previous_wake'] for c in recent if isinstance(c.get('previous_wake'), dict)
+                             and c['previous_wake']), {})
+            out.append(self.fields([('上次提醒编号', 'Previous wake ID', previous.get('wake_id')),
+                                    ('接单观察', 'Observed follow-up', previous.get('outcome')),
+                                    ('观察时间', 'Observed at', previous.get('observed_at')),
+                                    ('接单依据', 'Follow-up evidence', previous.get('evidence'))]))
+            out.append('</details>')
+        return ''.join(out)
+
+
+def render_view(project, view, lang=None, *, task_id=None, csrf_token=None, roots=None):
+    project = Path(project)
+    lang = project_language(project, lang)
+    page = EventPage(project, lang, csrf_token, roots)
+    card = read(project / 'AGENTS.md', project)
+    if view == 'watch':
+        title, content = page.t('值守', 'Watcher'), page.watch(card)
+    elif view == 'inbox':
+        title = page.t('收件箱', 'Inbox')
+        requests = list(requests_in(events_api.list_tasks(project)))
+        content = page.inbox(requests)
+        if not content:
+            content = '<p>{}</p>'.format(LABELS[lang]['none'])
+        content += page.execution_receipts(requests)
+        if not csrf_token:
+            content += page.offline()
+    elif view == 'task':
+        stream = events_api.read_task(project, task_id)
+        if not stream['events'] and not stream['error']:
+            raise KeyError(task_id)
+        task = task_event_records([stream], [])[-1]
+        title, content = task['title'], page.blocked_handoffs(task) + page.task(task)
+    else:
+        raise KeyError(view)
+    return ('<!doctype html><html lang="{}"><head><meta charset="utf-8"><meta name="viewport" '
+            'content="width=device-width,initial-scale=1"><title>{}</title><style>{}</style></head>'
+            '<body><main><header><h1>{}</h1><a href="/">{}</a></header><section>{}</section></main></body></html>').format(
+                'zh-CN' if lang == 'zh' else 'en', page.h(title), CSS + EVENT_CSS, page.h(title), LABELS[lang]['title'], content)
+
+
+def render(project, lang=None, today=None, *, csrf_token=None, roots=None):
+    lang = project_language(project, lang)
+    today = as_today(today)
+    project = Path(project)
+    fleet, labels = project / 'fleet', LABELS[lang]
+    page = EventPage(project, lang, csrf_token, roots)
+    h = page.h
 
     def link(relative, label=None):
+        if csrf_token:
+            return h(relative if label is None else label)
         return '<a href="{}">{}</a>'.format(escape(quote(relative, safe='/'), quote=True), h(relative if label is None else label))
 
     def preferred(index):
@@ -627,16 +1069,21 @@ def render(project, lang=None, today=None):
             roster = roster_rows(source, lang)
         except ValueError:
             pass
+    streams = events_api.list_tasks(project)
     tasks = task_records(project, lang)
+    if streams:
+        tasks = task_event_records(streams, tasks)
     card = read(project / 'AGENTS.md', project)
-    waiting, notes = waiting_partition(card, today)
+    requests = list(requests_in(streams))
+    waiting, notes = board_waiting(card, today, requests)
     waiting_available = bool(card and re.search(r'^##\s+(?:等我定|Decisions needed)\s*$', card, re.M | re.I))
     active, done_items, ratio = task_overview(tasks, today)
     busy = {task['role'] for task in active if task['state'] in ('dispatched', 'running') and task['role']}
     out = ['<!doctype html>', '<html lang="{}"><head><meta charset="utf-8">'.format('zh-CN' if lang == 'zh' else 'en'),
            '<meta name="viewport" content="width=device-width,initial-scale=1">',
-           '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'">',
-           '<title>{}</title><style>{}</style></head><body><main>'.format(h(labels['title']), CSS),
+           # Live pages receive their CSP from the server, including its exact login-script hash.
+           '' if csrf_token else '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'">',
+           '<title>{}</title><style>{}</style></head><body><main>'.format(h(labels['title']), CSS + EVENT_CSS if streams or csrf_token else CSS),
            '<header><h1>{}</h1><span class="stamp">{}</span></header>'.format(h(labels['title']), today.isoformat()),
            '<section id="waiting" class="waiting"><div class="section-head"><h2>{}</h2></div>'.format(h(labels['waiting']))]
     if waiting:
@@ -654,13 +1101,22 @@ def render(project, lang=None, today=None):
             date_cell = '<div class="wait-age">{}</div>'.format(h(age)) if item['has_date'] else ''
             out.append('<article class="wait-item{}">{}<div><details class="wait-question"><summary><span>{}</span></summary><p class="full-question">{}</p></details>{}</div></article>'.format(
                 '' if item['has_date'] else ' undated', date_cell, h(item['text']), h(item['text']), '<p class="who">{} · {}</p>'.format(h(labels['waiting_for']), h(item['who'])) if item['who'] else ''))
-    else:
+    elif not any(pending for _, _, pending in requests):
         out.append('<p class="empty">{}</p>'.format(h(labels['none'] if waiting_available else labels['empty'])))
+    if streams:
+        out.extend([page.inbox(requests), page.execution_receipts(requests)])
+        if not csrf_token:
+            out.append(page.offline())
+    if csrf_token:
+        out.append('<p><a href="/inbox">{}</a></p>'.format(page.t('收件箱', 'Inbox')))
     if notes:
         out.append('<details class="waiting-notes"><summary>{}</summary><ul>{}</ul></details>'.format(
             h(labels['notes'].format(len(notes))), ''.join('<li>{}</li>'.format(h(item['raw'])) for item in notes)))
     out.append('</section><section id="active"><div class="section-head"><h2>{}</h2><span class="muted">{}</span></div>'.format(h(labels['active']), len(active)))
     for task in active:
+        if 'stream' in task:
+            out.append(page.task_row(task))
+            continue
         state = task['state']
         status = labels[state]
         if task['blocked'] and state not in ('returned', 'missing'):
@@ -680,6 +1136,9 @@ def render(project, lang=None, today=None):
     if ratio is not None:
         out.append('<p class="muted">{}</p>'.format(h(labels['first'].format(ratio))))
     for task, report in done_items:
+        if 'stream' in task:
+            out.append(page.task_row(task, done=True))
+            continue
         returned = report['outcome'] == 'returned'
         out.append('<article class="done-row{}" data-task="{}" data-status="{}" data-blocked="{}"><div><p class="title">{}</p><div class="meta">{} · {}</div></div><div class="stage"><span class="badge">{}</span><div class="meta">{}</div></div><details><summary>{}</summary><div class="evidence">{}<br>{}</div></details></article>'.format(
             ' blocked' if returned else '', h(task['file']), 'returned' if returned else 'passed', str(returned).lower(), link(report['delivery'], task['title']),
@@ -700,7 +1159,12 @@ def render(project, lang=None, today=None):
         out.append('</div>')
     else:
         out.append('<p class="empty">{}</p>'.format(h(labels['empty'])))
-    out.append('</section><footer>{}</footer></main></body></html>'.format(h(labels['note'])))
+    if streams or csrf_token:
+        out.append('<details><summary>{}</summary>{}</details>'.format(page.t('值守', 'Watcher'), page.watch(card)))
+        if csrf_token:
+            out.append('<a href="/watch">{}</a>'.format(page.t('值守记录', 'Watcher record')))
+    footer = page.t('刷新网页可查看最新记录。', 'Refresh the page to see the latest records.') if csrf_token else labels['note']
+    out.append('</section><footer>{}</footer></main></body></html>'.format(h(footer)))
     return '\n'.join(out) + '\n'
 
 
@@ -712,12 +1176,16 @@ def status_line(project, lang=None, today=None):
         today = as_today(today)
         card = read(project / 'AGENTS.md', project)
         tasks = task_records(project, language, with_roster=False)
+        streams = events_api.list_tasks(project)
+        requests = list(requests_in(streams))
+        if streams:
+            tasks = task_event_records(streams, tasks)
         available = bool(tasks or re.search(r'^##\s+(?:等我定|Decisions needed)\s*$', card, re.M | re.I))
         if not available:
             return no_records_line(language)
         active, _, _ = task_overview(tasks, today)
         running = sum(task['state'] in ('dispatched', 'running') for task in active)
-        waiting = len(waiting_records(card, today))
+        waiting = len(board_waiting(card, today, requests)[0]) + sum(pending for _, _, pending in requests)
         if language == 'en':
             return 'Fleet: {} running · {} waiting for you'.format(running, waiting)
         return '舰队：{} 在跑 · {} 等你'.format(running, waiting)

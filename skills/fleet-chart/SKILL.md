@@ -31,6 +31,8 @@ Keep the original response target when retrying a delivery. Even after a rename 
 
 Handoff actions are `archive`, `revise`, `reassign`, `review`, `prepare` (prepare materials inside the project for human review), `hold`, `escalate` and `record`. For external actions such as sending, spending, deletion or pushing, open a request, confirm the action in the execution session, and record its result with `execution-receipt`.
 
+Run `python -X utf8 skills/fleet-chart/scripts/fleet_board_server.py --project <project-directory>` and open the one-time login link printed in the terminal. An unused link expires 30 minutes after startup. The session lasts 30 minutes from sign-in. Press Ctrl+C and restart the service for a fresh link. The board shows tasks, originals, the inbox and watcher records. For an internal review assigned to a human, you can approve, reject or return the request with a reason. “Local page, identity unverified” records the source of the decision without identifying the operator. Confirm external actions in the execution session. If a task has approval requests, the next role can claim its handoff only after every request receives an explicit approval. A rejection, a return or a default action keeps the handoff blocked.
+
 ## Weekly cards and images
 
 Use the bundled skill scripts to generate and check cards and images; never create generation or check scripts in the human's project. Run temporary checks as inline CLI commands or in the system temporary directory, leaving no check scripts in the project.

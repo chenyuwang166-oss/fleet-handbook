@@ -90,6 +90,8 @@ python "$HOME/fleet-handbook/install.py" --lang zh --host all --project .
 
 想看当前谁在等谁，也可以用 `fleet-chart` 从项目记录生成看板（一页网页），用浏览器打开 `fleet/看板.html`。
 
+如果有内部审阅请示等你答复，可以启动[本机看板服务](skills/fleet-chart/SKILL.zh.md#单据事件)，打开终端打印的一次性登录链接。
+
 ## 交回证据，让下一位能接手
 
 用 `fleet-taskbook` 把要求写进任务书（`fleet/任务书/`）。先约好看哪些材料、作者要交哪个文件、怎样才算通过、谁能拍板。

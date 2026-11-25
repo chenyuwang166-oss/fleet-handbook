@@ -92,6 +92,8 @@ Once your fleet is in place, choose a decision you need to make now, such as wha
 
 To see who is waiting on whom, ask `fleet-chart` to make a board, a web page built from your project’s records, then open `fleet/board.html` in your browser.
 
+To answer an internal review request assigned to you, start the [local board service](skills/fleet-chart/SKILL.md#task-events) and open the one-time login link printed in your terminal.
+
 ## Hand back the evidence so the next member can take over
 
 Use `fleet-taskbook` to write the brief (in `fleet/task-briefs/`). Agree on what evidence to use, which file the author will deliver, what it takes to pass review and who can make the decision.
