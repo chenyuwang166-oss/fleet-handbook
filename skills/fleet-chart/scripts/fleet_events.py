@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime, timezone
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path, PureWindowsPath
@@ -458,7 +459,7 @@ def _strings(value, field):
     return value
 
 
-def _rooted_path(project, ref, roots):
+def _rooted_path(project, ref, roots, *, pinned_root=False):
     if isinstance(ref, str):
         ref = {'path': ref}
     if not isinstance(ref, dict):
@@ -474,7 +475,10 @@ def _rooted_path(project, ref, roots):
     parts = PureWindowsPath(name)
     if parts.anchor or ':' in name or '..' in parts.parts or parts.is_reserved():
         raise ValueError('file reference must be relative to its registered root')
-    base = Path(base).resolve(strict=True)
+    registered = Path(base)
+    base = registered.resolve(strict=True)
+    if pinned_root and base != registered.absolute():
+        raise ValueError('registered root was redirected')
     if not base.is_dir():
         raise ValueError('read-only root must be a directory')
     path = (base / name).resolve(strict=True)
@@ -483,17 +487,32 @@ def _rooted_path(project, ref, roots):
     return path
 
 
-def file_sha256(project, ref, roots=None, *, allow_empty=False):
-    path = _rooted_path(project, ref, roots)
+def read_original(project, ref, roots=None, *, keep_bytes=0, pinned_root=False, allow_empty=True):
+    """Hash one opened original. Keep its exact bytes only if they fit the requested limit (None for all)."""
+    path = _rooted_path(project, ref, roots, pinned_root=pinned_root)
     fingerprint = hashlib.sha256()
+    data = BytesIO() if keep_bytes != 0 else None
     with path.open('rb') as stream:
+        current = _rooted_path(project, ref, roots, pinned_root=pinned_root)
+        if current != path or not os.path.samestat(os.fstat(stream.fileno()), current.stat()):
+            raise ValueError('original was replaced')
         block = stream.read(1024 * 1024)
         if not block and not allow_empty:
             raise ValueError('empty original: ' + str(path))
         while block:
             fingerprint.update(block)
+            if data is not None:
+                if keep_bytes is None or data.tell() + len(block) <= keep_bytes:
+                    data.write(block)
+                else:
+                    data = None
             block = stream.read(1024 * 1024)
-    return fingerprint.hexdigest()
+    return path.name, fingerprint.hexdigest(), data.getvalue() if data is not None else None
+
+
+def file_sha256(project, ref, roots=None, *, allow_empty=False):
+    _, checksum, _ = read_original(project, ref, roots, allow_empty=allow_empty)
+    return checksum
 
 
 def _read_ref(project, ref, roots):
@@ -1003,12 +1022,14 @@ def show_task(project, task_id, roots=None):
         if event['type'] != 'delivery_submitted':
             continue
         for ref in relocated.get(event['event_id'], event['payload']['artifact_refs']):
+            if not isinstance(ref, dict):
+                ref = {}
             try:
                 current = file_sha256(project, ref, roots, allow_empty=True)
                 status = 'verified' if current == ref['sha256'] else 'changed'
-            except (OSError, RuntimeError, ValueError):
+            except (KeyError, TypeError, OSError, RuntimeError, ValueError):
                 status = 'unavailable'
-            artifacts.append(dict(delivery_id=event['event_id'], item_id=ref['item_id'],
+            artifacts.append(dict(delivery_id=event['event_id'], item_id=ref.get('item_id'),
                                   revision=event['payload']['revision'], status=status))
     state['artifacts'] = artifacts
     return state

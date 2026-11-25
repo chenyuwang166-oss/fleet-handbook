@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 import importlib.util
 import json
+import mimetypes
 from pathlib import Path
 import re
 import sys
@@ -559,17 +560,43 @@ HANDOFF_REASONS = {
     'escalate': ('超期默认上报', 'Default escalation after expiry'),
 }
 ORIGINAL_MISSING = ('原件缺失', 'Original missing')
+TEXT_PREVIEW_LIMIT = 200 * 1024
+BINARY_SUFFIXES = frozenset(('.7z', '.rar', '.tar', '.exe', '.dll', '.pyc', '.docx', '.xlsx', '.pptx',
+                             '.docm', '.xlsm', '.pptm', '.odt', '.ods', '.odp'))
 REQUEST_REPLIES = ('approval_decided', 'default_applied', 'execution_receipted')
 EVENT_CSS = """
 .work-row>details{grid-column:1/-1}.event-fields{display:grid;grid-template-columns:minmax(6em,max-content) minmax(0,1fr);
 gap:3px 14px;margin:6px 0}.event-fields dt{font-weight:600}.event-fields dd{margin:0;overflow-wrap:anywhere}
 .waiting details,.waiting a{color:inherit}.waiting a{text-decoration:underline}form{margin:8px 0}
 button{font:inherit;padding:3px 9px;cursor:pointer}.evidence,.work-row li,.done-row li{overflow-wrap:anywhere}
+pre.original{white-space:pre-wrap;overflow-wrap:anywhere}
 """
 
 
 def artifact_id(delivery_id, item_id):
     return events_api.digest([delivery_id, item_id])
+
+
+def original_text(name, data):
+    """Classify the verified bytes the same way for the task page and the original URL."""
+    if data is None or len(data) > TEXT_PREVIEW_LIMIT:
+        return None
+    suffix = Path(name).suffix.lower()
+    mime = mimetypes.types_map.get(suffix, '')
+    if (suffix in mimetypes.encodings_map or suffix in BINARY_SUFFIXES
+            or mime.startswith(('audio/', 'video/', 'font/', 'application/vnd.ms-',
+                                'application/vnd.openxmlformats-officedocument.', 'application/vnd.oasis.opendocument.'))
+            or (mime.startswith('image/') and not mime.endswith('+xml'))
+            or mime in ('application/octet-stream', 'application/pdf', 'application/zip',
+                        'application/msword', 'application/wasm')):
+        return None
+    try:
+        text = data.decode('utf-8')
+    except UnicodeDecodeError:
+        return None
+    if re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]', text):
+        return None
+    return text
 
 
 def delivery_originals(events):
@@ -664,7 +691,7 @@ def board_waiting(card, today, requests):
         counts[name] = counts.get(name, 0) + 1
         counts[event['event_id']] = 1
     def linked(item):
-        marker = re.search(r'(?:^|[\s[(])request_id\s*[:=：]\s*[\x60"]?([^\s\]\x60"；;,)]+)', item['raw'], re.I)
+        marker = re.search(r"""(?:^|[\s[(])request_id\s*[:=：]\s*[\x60"']?([^\s\]\x60"'；;,)]+)""", item['raw'], re.I)
         return marker and counts.get(marker[1]) == 1
     return [item for item in waiting if not linked(item)], notes
 
@@ -803,6 +830,13 @@ def wake_time(value):
     return stamp if events_api.valid_timestamp(stamp) else None
 
 
+def decision_identity(lang, source, status):
+    if (source, status) == ('local_page', 'unverified'):
+        return '本机页面，未核身份' if lang == 'zh' else 'Local page, identity unverified'
+    label = '来源：{} · 身份状态：{}' if lang == 'zh' else 'Source: {} · Identity status: {}'
+    return label.format(source, status)
+
+
 class EventPage:
     """The same escaped HTML fragments serve the offline board and the loopback reader."""
 
@@ -821,9 +855,6 @@ class EventPage:
     def fields(self, rows):
         return '<dl class="event-fields">' + ''.join('<dt>{}</dt><dd>{}</dd>'.format(self.t(zh, en), self.data(value))
                                                      for zh, en, value in rows) + '</dl>'
-
-    def identity(self):
-        return self.t('本机页面，未核身份', 'Local page, identity unverified')
 
     def offline(self):
         return '<p>{}</p>'.format(self.t('起本机服务后才能在这里批', 'Start the local server to decide here.'))
@@ -859,7 +890,7 @@ class EventPage:
                 out.append('<label>{} <input name="reason" required></label> '.format(self.t('批复理由', 'Decision reason')))
                 for choice in options:
                     out.append('<button name="choice" value="{}">{}</button> '.format(choice, self.t(*CHOICES[choice])))
-                out.append('<small>{}</small></form>'.format(self.identity()))
+                out.append('<small>{}</small></form>'.format(decision_identity(self.lang, 'local_page', 'unverified')))
         out.append('</div></article>')
         return ''.join(out)
 
@@ -903,16 +934,27 @@ class EventPage:
             out.append('<p>{} {}</p>'.format(self.t('记录损坏，以下仅为可核部分。', 'Damaged history; verified prefix shown.'),
                                               self.h(stream['error'])))
         for delivery, ref in delivery_originals(stream['events']):
+            preview = None
+            if not isinstance(ref, dict):
+                ref = {}
             try:
-                same = events_api.file_sha256(self.project, ref, self.roots, allow_empty=True) == ref['sha256']
+                filename, checksum, data = events_api.read_original(
+                    self.project, ref, self.roots, keep_bytes=TEXT_PREVIEW_LIMIT if self.csrf else 0,
+                    pinned_root=bool(self.csrf))
+                same = checksum == ref['sha256']
                 status = self.t('指纹吻合', 'Verified') if same else self.t('指纹已变', 'Fingerprint changed')
-            except (OSError, RuntimeError, ValueError):
+                if same and self.csrf:
+                    preview = original_text(filename, data)
+            except (KeyError, TypeError, OSError, RuntimeError, ValueError):
                 same, status = False, self.t(*ORIGINAL_MISSING)
-            name = '{} ({})'.format(self.h(ref['item_id']), self.h(ref['path']))
-            if self.csrf and same:
+            name = '{} ({})'.format(self.data(ref.get('item_id')), self.data(ref.get('path')))
+            if self.csrf and same and ref.get('item_id'):
                 name = '<a href="/artifacts/{}">{}</a>'.format(artifact_id(delivery['event_id'], ref['item_id']), name)
             out.append('<p class="evidence">{} {} · {} · {} · SHA-256 {}</p>'.format(
-                self.t('版本', 'Revision'), self.h(delivery['payload']['revision']), name, status, self.h(ref['sha256'])))
+                self.t('版本', 'Revision'), self.h(delivery['payload']['revision']), name, status, self.data(ref.get('sha256'))))
+            if preview is not None:
+                out.append('<details><summary>{}</summary><pre class="original"><code>{}</code></pre></details>'.format(
+                    self.t('查看全文', 'Read full text'), escape(preview)))
         out.append('<ol>')
         for event in stream['events']:
             kind, p = event['type'], event['payload']
@@ -921,7 +963,8 @@ class EventPage:
             if kind == 'approval_requested':
                 out.append(self.request(stream, event, False))
             elif kind == 'approval_decided':
-                out.append(' · {} · {} · {}'.format(self.t(*CHOICES[p['choice']]), self.h(p['reason']), self.identity()))
+                identity = decision_identity(self.lang, event['actor_source'], event['identity_status'])
+                out.append(' · {} · {} · {}'.format(self.t(*CHOICES[p['choice']]), self.h(p['reason']), self.h(identity)))
             elif kind == 'review_recorded':
                 out.append(self.fields([('结论', 'Verdict', p['verdict']), ('审核理由', 'Review findings', p['checks']),
                                         ('审核记录', 'Review record', p['review_ref'])]))

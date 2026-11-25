@@ -1,4 +1,5 @@
 import base64
+from contextlib import contextmanager
 import hashlib
 import http.client
 from http.cookies import SimpleCookie
@@ -61,10 +62,12 @@ class ProjectCase(unittest.TestCase):
         payload = dict(dispatch_payload(), brief_ref='fleet/' + relative, item_ids=['report'])
         return self.add('task_dispatched', self.freeze('assign'), 'Coordinator', payload)['event_id']
 
-    def submit(self, parent, revision='1', root_id='project', roots=None):
+    def submit(self, parent, revision='1', root_id='project', roots=None, *, filename=None, data=None):
         root = self.project if root_id == 'project' else roots[root_id]
-        name = 'originals/report-' + revision + '.txt'
-        write(root, name, 'Report revision ' + revision)
+        name = 'originals/' + (filename or 'report-' + revision + '.txt')
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(('Report revision ' + revision).encode() if data is None else data)
         write(self.project, 'receipt.txt', 'Delivery receipt ' + revision)
         return self.add('delivery_submitted', parent, 'Writer', {
             'revision': revision, 'artifact_refs': [dict(item_id='report', path=name, root_id=root_id)],
@@ -88,6 +91,18 @@ class ProjectCase(unittest.TestCase):
 
 
 class BoardProjectionTests(ProjectCase):
+    def test_quoted_request_markers_merge_with_the_event_card(self):
+        self.request_review('choose-format')
+        for quote_char in ('"', "'", '`', ''):
+            with self.subTest(quote=quote_char):
+                write(self.project, 'AGENTS.md', '## Decisions needed\n'
+                      '- Original reminder (request_id: {0}choose-format{0})\n'
+                      '- Separate reminder (request_id: {0}other-format{0})\n'.format(quote_char))
+                waiting = PageText(board.render(self.project, 'en', TODAY)).section('waiting').text
+                self.assertIn('choose-format', waiting)
+                self.assertNotIn('Original reminder', waiting)
+                self.assertIn('Separate reminder', waiting)
+
     def test_zero_event_pages_match_original_utf8_bytes(self):
         # Recorded from the original renderer with this bilingual fixture and fixed date.
         expected = {'zh': '2477fc25d801b7dcf38fdd2e0dd7917d3aaaf36d45576944635820770240f1d3',
@@ -474,6 +489,33 @@ class BoardServerTests(ProjectCase):
                 self.assertNotIn(self.decision_path(request).encode(), self.http('GET', '/inbox')[2])
         self.assertIn('本机页面，未核身份', PageText(self.http('GET', '/tasks/report')[2].decode()).text)
 
+    def test_decision_history_and_replayed_receipt_use_recorded_identity(self):
+        request = self.request_review('format')
+        answer = self.add('approval_decided', request, 'human', dict(
+            case_id='format', choice='approve', reason='Checked the brief'), actor_source='local_page')
+        slot = self.project / 'fleet/events/tasks' / answer['stream_id'] / (answer['base_rev'] + '.json')
+        self.login()
+        fields = dict(choice='approve', reason='Checked the brief', csrf_token=self.csrf, base_rev=request)
+        # Load a historical receipt as a different writer would have recorded it.
+        for source, identity in (('review_session', 'unverified'), ('local_page', 'verified'),
+                                 ('<reviewer>', '<identity>')):
+            record = dict(answer, actor_source=source, identity_status=identity)
+            del record['record_hash']
+            record['record_hash'] = events.digest(record)
+            slot.write_bytes(events.canonical_bytes(record))
+            for lang in ('zh', 'en'):
+                with self.subTest(source=source, identity=identity, lang=lang), patch.object(self.server, 'lang', lang):
+                    detail = self.http('GET', '/tasks/report')
+                    receipt = self.http('POST', self.decision_path(request), fields, {'Origin': self.origin}, form=True)
+                    for status, _, body in (detail, receipt):
+                        self.assertEqual(status, 200, body)
+                        visible = PageText(body.decode()).text
+                        self.assertIn(source, visible)
+                        self.assertIn(identity, visible)
+                        self.assertNotIn('本机页面，未核身份', visible)
+                        self.assertNotIn('Local page, identity unverified', visible)
+                        self.assertNotIn(b'<reviewer>', body)
+
     def test_external_and_other_role_requests_are_read_only(self):
         self.login()
         for category, role in (('external_send', 'human'), ('spend', 'human'), ('delete', 'human'),
@@ -562,6 +604,96 @@ class BoardServerTests(ProjectCase):
         for name in ('report-1.txt', '..%2Freceipt.txt'):
             self.assertGreaterEqual(self.http('GET', '/artifacts/' + name)[0], 400)
 
+    def test_verified_text_originals_are_shown_in_full_as_escaped_text(self):
+        dispatch = self.dispatch()
+        versions = [('1', 'draft.txt', 'First draft\n  Indented line.\n'),
+                    ('2', 'revised.md', '\n# 第二版\n\n</pre><script>example()</script> & appendix\n'),
+                    ('3', 'transcript', 'Plain text without a filename extension.\n')]
+        self.login()
+        for revision, filename, original in versions:
+            data = original.encode('utf-8')
+            delivery = self.submit(dispatch, revision, filename=filename, data=data)
+            url = '/artifacts/' + board.artifact_id(delivery['event_id'], 'report')
+            status, headers, body = self.http('GET', url)
+            self.assertEqual((status, body), (200, data))
+            self.assertEqual(headers['Content-Type'].lower(), 'text/plain; charset=utf-8')
+            self.assertEqual(headers['Content-Disposition'].split(';')[0].lower(), 'inline')
+            self.assertEqual(headers['X-Content-Type-Options'].lower(), 'nosniff')
+
+        def literal_text(node):
+            return ''.join(value if isinstance(value, str) else literal_text(value) for value in node.children)
+
+        status, _, body = self.http('GET', '/tasks/report')
+        self.assertEqual(status, 200)
+        self.assertIn(b'&lt;script&gt;', body)
+        self.assertNotIn(b'<script>example()</script>', body)
+        nodes = list(PageText(body.decode()).root.nodes())
+        previews = [literal_text(node) for fold in nodes if fold.tag == 'details'
+                    for node in fold.nodes() if node.tag == 'pre']
+        for _, _, original in versions:
+            self.assertIn(original, previews)
+        offline = board.render(self.project, 'en', TODAY)
+        self.assertNotIn('Plain text without a filename extension.', offline)
+
+    def test_preview_limit_counts_bytes_and_nontext_remains_a_download(self):
+        dispatch = self.dispatch()
+        self.login()
+        limit = 200 * 1024
+        unit = '字'.encode('utf-8')
+        exact = unit * (limit // len(unit)) + b'x' * (limit % len(unit))
+        cases = [('exact.txt', exact, 'inline'), ('large.txt', exact + b'!', 'attachment'),
+                 ('invalid.md', b'bad-utf8\xff', 'attachment'),
+                 ('control.txt', b'embedded\x00null', 'attachment'),
+                 ('illustration.png', b'readable bytes in an image file', 'attachment')]
+        links = set()
+        for revision, (filename, data, disposition) in enumerate(cases, 1):
+            delivery = self.submit(dispatch, str(revision), filename=filename, data=data)
+            url = '/artifacts/' + board.artifact_id(delivery['event_id'], 'report')
+            links.add(url)
+            with self.subTest(filename=filename):
+                status, headers, body = self.http('GET', url)
+                self.assertEqual(status, 200)
+                self.assertTrue(body == data)
+                self.assertEqual(headers['Content-Disposition'].split(';')[0].lower(), disposition)
+                content_type = 'text/plain; charset=utf-8' if disposition == 'inline' else 'application/octet-stream'
+                self.assertEqual(headers['Content-Type'].lower(), content_type)
+                self.assertEqual(headers['X-Content-Type-Options'].lower(), 'nosniff')
+        status, _, body = self.http('GET', '/tasks/report')
+        self.assertEqual(status, 200)
+        nodes = list(PageText(body.decode()).root.nodes())
+        self.assertEqual(sum(node.tag == 'pre' for node in nodes), 1)
+        self.assertTrue(exact in body)
+        for _, data, _ in cases[1:]:
+            self.assertFalse(data in body)
+        self.assertTrue(links.issubset({node.attrs.get('href') for node in nodes if node.tag == 'a'}))
+
+    def test_text_preview_cannot_reopen_unverified_bytes(self):
+        delivery = self.submit(self.dispatch())
+        url = '/artifacts/' + board.artifact_id(delivery['event_id'], 'report')
+        path = self.project / 'originals/report-1.txt'
+        original = path.read_bytes()
+        replacement = b'Content replaced after verification'
+        normal_open = Path.open
+
+        @contextmanager
+        def replace_after_read(candidate, *args, **kwargs):
+            with normal_open(candidate, *args, **kwargs) as stream:
+                yield stream
+            if candidate == path:
+                with normal_open(path, 'wb') as updated:
+                    updated.write(replacement)
+
+        self.login()
+        for route in ('/tasks/report', url):
+            with self.subTest(route=route):
+                path.write_bytes(original)
+                with patch.object(Path, 'open', replace_after_read):
+                    status, _, body = self.http('GET', route)
+                self.assertEqual(status, 200)
+                self.assertIn(original, body)
+                self.assertNotIn(replacement, body)
+                self.assertEqual(path.read_bytes(), replacement)
+
     def test_moved_changed_and_deleted_original_are_isolated_to_the_item(self):
         delivery = self.submit(self.dispatch())
         self.request_review('check-index', task='index')
@@ -576,6 +708,11 @@ class BoardServerTests(ProjectCase):
             self.assertIn(zh, PageText(html.decode()).section('active').text)
             self.assertIn('index', PageText(html.decode()).section('active').text)
             self.assertNotIn(url.encode(), html)
+            status, _, page = self.http('GET', '/tasks/report')
+            self.assertEqual(status, 200)
+            self.assertNotIn(b'Altered original', page)
+            self.assertNotIn(b'Report revision 1', page)
+            self.assertFalse(any(n.tag == 'pre' for n in PageText(page.decode()).root.nodes()))
             details = board.render_view(self.project, 'task', 'en', task_id=TASK)
             self.assertIn(en, PageText(details).text)
             status, _, body = self.http('GET', url)
@@ -614,6 +751,40 @@ class BoardServerTests(ProjectCase):
         for delivery, expected in ((allowed, 200), (unavailable, 404)):
             url = '/artifacts/' + board.artifact_id(delivery['event_id'], 'report')
             self.assertEqual(self.http('GET', url)[0], expected)
+
+    def test_unavailable_original_root_isolated_on_board_show_and_task_page(self):
+        dispatch = self.dispatch()
+        local = self.submit(dispatch)
+        roots = {'archive': self.reference}
+        other = self.submit(dispatch, '2', root_id='archive', roots=roots)
+        self.request_review('check-index', task='index')
+        local_url = '/artifacts/' + board.artifact_id(local['event_id'], 'report')
+        other_url = '/artifacts/' + board.artifact_id(other['event_id'], 'report')
+        self.login()
+
+        class RemovedRoot(dict):
+            # A registry entry can disappear between the membership check and lookup.
+            def __contains__(self, key):
+                return key == 'archive' or super().__contains__(key)
+
+        for label, registered in [('absent', {}), ('invalid path', {'archive': object()}),
+                                  ('removed', RemovedRoot(reference=self.reference))]:
+            with self.subTest(registry=label):
+                offline = PageText(board.render(self.project, 'zh', TODAY, roots=registered)).section('active').text
+                self.assertIn('原件缺失', offline)
+                self.assertIn('指纹吻合', offline)
+                self.assertIn('index', offline)
+                shown = events.show_task(self.project, TASK, registered)
+                self.assertEqual([item['status'] for item in shown['artifacts']], ['verified', 'unavailable'])
+                with patch.object(self.server, 'roots', registered):
+                    status, _, task = self.http('GET', '/tasks/report')
+                    self.assertEqual(status, 200)
+                    self.assertIn('原件缺失', task.decode())
+                    self.assertIn(local_url.encode(), task)
+                    self.assertNotIn(other_url.encode(), task)
+                    self.assertNotIn(b'Report revision 2', task)
+                    self.assertEqual(self.http('GET', other_url)[0], 404)
+                    self.assertEqual(self.http('GET', '/tasks/index')[0], 200)
 
     def test_damaged_stream_keeps_trusted_original_but_blocks_decisions(self):
         delivery = self.submit(self.dispatch())

@@ -9,7 +9,6 @@ from http import HTTPStatus
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import os
 from pathlib import Path
 import re
 import secrets
@@ -184,27 +183,19 @@ class BoardServer(ThreadingHTTPServer):
         for state in events.list_tasks(self.project):
             # read_task retains the verified prefix when a later slot is damaged.
             for delivery, ref in board.delivery_originals(state['events']):
+                if not isinstance(ref, dict) or not isinstance(ref.get('item_id'), str):
+                    continue
                 if board.artifact_id(delivery['event_id'], ref['item_id']) != artifact_id:
                     continue
                 try:
-                    root_id = ref.get('root_id', 'project')
-                    root = self.project if root_id == 'project' else self.roots[root_id]
-                    if root.resolve(strict=True) != root:
-                        raise ValueError('registered root was redirected')
-                    path = events._rooted_path(self.project, ref, self.roots)
-                    path.relative_to(root)
-                    with path.open('rb') as stream:
-                        # Check the opened object against the registered path again before reading.
-                        current = events._rooted_path(self.project, ref, self.roots)
-                        if current != path or not os.path.samestat(os.fstat(stream.fileno()), current.stat()):
-                            raise ValueError('original was replaced')
-                        data = stream.read()
-                except (KeyError, OSError, RuntimeError, ValueError):
+                    name, checksum, data = events.read_original(
+                        self.project, ref, self.roots, keep_bytes=None, pinned_root=True)
+                    expected = ref['sha256']
+                except (KeyError, TypeError, OSError, RuntimeError, ValueError):
                     raise RequestError(404, missing) from None
-                # Return exactly the bytes verified, even if the original changes after this read.
-                if not data or hashlib.sha256(data).hexdigest() != ref['sha256']:
+                if not data or checksum != expected:
                     raise RequestError(409)
-                return data, path.name
+                return data, name
         raise RequestError(404, missing)
 
 
@@ -322,8 +313,10 @@ class BoardHandler(BaseHTTPRequestHandler):
                 self.reply(200, board.render_view(server.project, 'task', server.lang, task_id=task_id, **options))
             elif re.fullmatch(r'/artifacts/[0-9a-f]{64}', self.path):
                 data, name = server.original(self.path.split('/')[-1])
-                disposition = "attachment; filename*=UTF-8''" + quote(name, safe='')
-                self.reply(200, data, 'application/octet-stream', [('Content-Disposition', disposition)])
+                inline = board.original_text(name, data) is not None
+                disposition = ("inline" if inline else "attachment") + "; filename*=UTF-8''" + quote(name, safe='')
+                self.reply(200, data, 'text/plain; charset=utf-8' if inline else 'application/octet-stream',
+                           [('Content-Disposition', disposition)])
             else:
                 self.fail(404)
         except RequestError as exc:
@@ -400,7 +393,7 @@ class BoardHandler(BaseHTTPRequestHandler):
                 receipt = result['receipt']
                 zh = self.server.lang == 'zh'
                 body = ('<p>{}</p><p>{}</p><p><a href="/tasks/{}">{}</a></p>').format(
-                    '本机页面，未核身份' if zh else 'Local page, identity unverified',
+                    escape(board.decision_identity(self.server.lang, receipt['actor_source'], receipt['identity_status'])),
                     escape(receipt['event_id']), quote(receipt['task_id'], safe=''),
                     '查看任务单' if zh else 'View task')
                 self.reply(code, self.page('批复回执' if zh else 'Decision receipt', body))
