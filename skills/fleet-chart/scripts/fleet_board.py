@@ -554,21 +554,29 @@ EVENT_TITLES = {
     'awaiting_receipt': ('已交，待签收', 'Submitted, awaiting receipt'), 'unknown': ('看不出', 'Unknown'),
 }
 CHOICES = {'approve': ('批准', 'Approve'), 'reject': ('拒绝', 'Reject'), 'return': ('退回', 'Return')}
+REQUEST_CATEGORIES = {
+    'direction': ('定方向', 'Set direction'), 'external_commitment': ('对外承诺', 'External commitment'),
+    'spend': ('花钱', 'Spending'), 'delete': ('删东西', 'Deletion'),
+}
 HANDOFF_REASONS = {
     'pending': ('等批复', 'Awaiting approval'), 'reject': ('请示已被拒绝', 'Request rejected'),
     'return': ('请示已被退回', 'Request returned'), 'hold': ('超期默认暂缓', 'Default hold after expiry'),
     'escalate': ('超期默认上报', 'Default escalation after expiry'),
 }
+CONFIRMATION_LABELS = {
+    'choice': ('所选选项', 'Selected option'), 'human_quote': ('人的原话', 'Human’s exact words'),
+    'session_ref': ('会话标识', 'Session reference'), 'confirmed_at': ('确认时间', 'Confirmation time'),
+}
 ORIGINAL_MISSING = ('原件缺失', 'Original missing')
 TEXT_PREVIEW_LIMIT = 200 * 1024
 BINARY_SUFFIXES = frozenset(('.7z', '.rar', '.tar', '.exe', '.dll', '.pyc', '.docx', '.xlsx', '.pptx',
                              '.docm', '.xlsm', '.pptm', '.odt', '.ods', '.odp'))
-REQUEST_REPLIES = ('approval_decided', 'default_applied', 'execution_receipted')
 EVENT_CSS = """
 .work-row>details{grid-column:1/-1}.event-fields{display:grid;grid-template-columns:minmax(6em,max-content) minmax(0,1fr);
 gap:3px 14px;margin:6px 0}.event-fields dt{font-weight:600}.event-fields dd{margin:0;overflow-wrap:anywhere}
-.waiting details,.waiting a{color:inherit}.waiting a{text-decoration:underline}form{margin:8px 0}
-button{font:inherit;padding:3px 9px;cursor:pointer}.evidence,.work-row li,.done-row li{overflow-wrap:anywhere}
+.waiting details,.waiting a{color:inherit}.waiting a{text-decoration:underline}
+.decision-question{font-size:2rem;line-height:1.2;margin:0 0 .4em;color:inherit}
+.evidence,.work-row li,.done-row li{overflow-wrap:anywhere}
 pre.original{white-space:pre-wrap;overflow-wrap:anywhere}
 """
 
@@ -676,10 +684,11 @@ def task_event_records(streams, legacy):
 
 def requests_in(streams):
     for stream in streams:
-        replies = {e['responds_to'] for e in stream['events'] if e['type'] in REQUEST_REPLIES}
+        pending = {b['request_id']: b for b in events_api.handoff_approval_blockers(stream['events'])
+                   if b['status'] in ('pending', 'incomplete')}
         for event in stream['events']:
             if event['type'] == 'approval_requested':
-                yield stream, event, event['event_id'] not in replies
+                yield stream, event, pending.get(event['payload']['request_id'])
 
 
 def board_waiting(card, today, requests):
@@ -831,8 +840,12 @@ def wake_time(value):
 
 
 def decision_identity(lang, source, status):
+    if not source or not status:
+        return '来源不明' if lang == 'zh' else 'Unknown source'
     if (source, status) == ('local_page', 'unverified'):
         return '本机页面，未核身份' if lang == 'zh' else 'Local page, identity unverified'
+    if (source, status) == ('execution_session', 'unverified'):
+        return '执行会话登记，未核身份' if lang == 'zh' else 'Recorded in the execution session, identity unverified'
     label = '来源：{} · 身份状态：{}' if lang == 'zh' else 'Source: {} · Identity status: {}'
     return label.format(source, status)
 
@@ -856,68 +869,134 @@ class EventPage:
         return '<dl class="event-fields">' + ''.join('<dt>{}</dt><dd>{}</dd>'.format(self.t(zh, en), self.data(value))
                                                      for zh, en, value in rows) + '</dl>'
 
-    def offline(self):
-        return '<p>{}</p>'.format(self.t('起本机服务后才能在这里批', 'Start the local server to decide here.'))
-
     def execution_only(self):
         return self.t('请到执行的会话里确认。', 'Confirm in the execution session.')
 
-    def request(self, stream, event, pending, controls=False):
+    def identity_note(self, event):
+        source, status = event.get('actor_source'), event.get('identity_status')
+        if event['type'] in ('approval_decided', 'execution_receipted') or not source or not status:
+            return ' · ' + self.h(decision_identity(self.lang, source, status))
+        return ''
+
+    def choice_label(self, choice):
+        return self.t(*CHOICES[choice]) if isinstance(choice, str) and choice in CHOICES else choice
+
+    def request(self, stream, event, *, pending=None, link_task=False):
         p = event['payload']
-        rows = [('事项', 'Subject', p['subject_ref']), ('类别', 'Action class', p['action_class']),
+        category = events_api.human_request_category(p)
+        category_name = self.t(*REQUEST_CATEGORIES[category]) if category else p['action_class']
+        rows = [('事项', 'Subject', p['subject_ref']), ('类别', 'Action class', category_name),
                 ('授权岗', 'Authorized role', p['authorized_role']), ('审批依据', 'Policy', p['policy_ref']),
-                ('推荐', 'Recommendation', p['recommendation']), ('理由', 'Reason', p['reason']),
-                ('选项', 'Options', p['options']), ('到期', 'Due', p['due_at']),
+                ('推荐', 'Recommendation', self.choice_label(p['recommendation'])), ('请示理由', 'Request reason', p['reason']),
+                ('到期', 'Due', p['due_at']),
                 ('默认动作', 'Default', p['default_action']), ('决定编号', 'Case', p['case_id'])]
+        reference = frozen = None
+        history = {}
+        for earlier in stream['events']:
+            if earlier['event_id'] == event['event_id']:
+                break
+            history[earlier['event_id']] = earlier
+            if earlier['type'] == 'acceptance_decided':
+                reference = earlier['payload']['reason']
+            elif earlier['type'] == 'context_frozen' and earlier['payload']['case_id'] == p['case_id']:
+                frozen = earlier['payload']
+        ancestor = history.get(event['responds_to'])
+        if ancestor and ancestor['type'] == 'approval_requested':
+            prior = events_api.request_answers(stream['events']).get(ancestor['event_id'], {})
+            if prior.get('superseded_by') == p['request_id']:
+                rows.append(('替代请示', 'Replaces request', ancestor['payload']['request_id']))
+        while ancestor:
+            if ancestor['type'] == 'acceptance_decided':
+                reference = ancestor['payload']['reason']
+                break
+            ancestor = history.get(ancestor['responds_to'])
+        if reference:
+            rows.append(('验收理由（参考）', 'Acceptance reason (reference)', reference))
+        question = p.get('question') or self.t('未记录请示问句', 'Decision question not recorded')
+        out = ['<article class="wait-item undated"><div><h2 class="decision-question">{}</h2>'.format(self.h(question)),
+               '<dl class="event-fields">']
+        for option in p['options']:
+            if isinstance(option, dict):
+                choice, consequence = option['choice'], option['consequence']
+                proceeds = option.get('proceeds')
+            else:
+                choice, consequence = option, self.t('未记录后果', 'Consequence not recorded')
+                proceeds = None
+            if proceeds is True:
+                handoff = self.t('下一岗可接着办', 'Next role can proceed')
+            elif proceeds is False:
+                handoff = self.t('下一岗不能接着办', 'Next role cannot proceed')
+            else:
+                handoff = self.t('未声明能否签领', 'Handoff effect not recorded')
+            out.append('<dt>{}</dt><dd>{} · {}</dd>'.format(self.h(self.choice_label(choice)), self.h(consequence), handoff))
+        out.append('</dl>')
+        if pending:
+            if pending['status'] == 'incomplete':
+                out.append('<p>{}</p>'.format(self.block_reason(pending)))
+            out.append('<p>{}</p>'.format(self.execution_only()))
         task_name = self.h(stream['task_id'])
-        if controls and self.csrf:
+        if link_task and self.csrf:
             task_name = '<a href="/tasks/{}">{}</a>'.format(quote(stream['task_id'], safe=''), task_name)
-        out = ['<article class="wait-item undated"><div><strong>{} · {}</strong>'.format(
-            task_name, self.h(p['request_id'])), self.fields(rows)]
-        frozen = next((e['payload'] for e in stream['events'] if e['type'] == 'context_frozen'
-                       and e['payload']['case_id'] == p['case_id']), None)
+        out.extend(['<p>{} · {}{}</p>'.format(task_name, self.h(p['request_id']), self.identity_note(event)), self.fields(rows)])
         if frozen:
             out.append('<details><summary>{}</summary><div class="evidence">{}</div></details>'.format(
                 self.t('事前依据', 'Frozen observations'), self.data(frozen['before'])))
-        if p['action_class'] != 'internal_review_only':
-            out.append('<p>{}</p>'.format(self.execution_only()))
-        elif controls and pending and p['authorized_role'] == 'human' and not stream['error'] and self.csrf:
-            options = [choice for choice in CHOICES if choice in p['options']]
-            if options:
-                out.append('<form method="post" action="/requests/{}/decision">'.format(event['event_id']))
-                for name, value in [('csrf_token', self.csrf), ('base_rev', stream['head'])]:
-                    out.append('<input type="hidden" name="{}" value="{}">'.format(name, escape(value, quote=True)))
-                out.append('<label>{} <input name="reason" required></label> '.format(self.t('批复理由', 'Decision reason')))
-                for choice in options:
-                    out.append('<button name="choice" value="{}">{}</button> '.format(choice, self.t(*CHOICES[choice])))
-                out.append('<small>{}</small></form>'.format(decision_identity(self.lang, 'local_page', 'unverified')))
         out.append('</div></article>')
         return ''.join(out)
 
     def inbox(self, requests):
-        return ''.join(self.request(s, e, pending, controls=True) for s, e, pending in requests if pending)
+        return ''.join(self.request(s, e, pending=pending, link_task=True) for s, e, pending in requests if pending)
+
+    def block_reason(self, blocker):
+        if blocker['status'] == 'does_not_proceed':
+            return self.t('“{}”不放行 · {}', '“{}” blocks handoff · {}').format(
+                self.h(self.choice_label(blocker['choice'])), self.h(blocker['consequence']))
+        if blocker['status'] == 'undeclared':
+            return self.t('“{}”未声明能否签领', 'Handoff effect not recorded for “{}”').format(
+                self.h(self.choice_label(blocker['choice'])))
+        if blocker['status'] == 'incomplete':
+            fields = [self.t(*CONFIRMATION_LABELS[key]) for key in blocker['missing']]
+            return self.t('确认缺少{}', 'Confirmation missing {}').format(self.t('、', ', ').join(fields))
+        return self.t(*HANDOFF_REASONS[blocker['status']])
+
+    def receipt(self, request, event):
+        payload = event['payload']
+        result = ' · {} · {}'.format(self.h(payload['outcome']), self.h(payload['execution_ref']))
+        if not events_api.human_request_category(request):
+            return result
+        confirmation = events_api.receipt_confirmation(event)
+        status = events_api.confirmation_status(request, event)
+        if status['status'] != 'approve':
+            result += '<p>{}</p>'.format(self.block_reason(status))
+        rows = [
+            (*labels, self.choice_label(confirmation[key]) if key == 'choice' else confirmation[key])
+            for key, labels in CONFIRMATION_LABELS.items() if key in confirmation
+        ]
+        return result + (self.fields(rows) if rows else '')
 
     def execution_receipts(self, requests):
         out = []
         for stream, event, _ in requests:
+            if not events_api.human_request_category(event['payload']):
+                continue
             for answer in stream['events']:
                 if answer['responds_to'] != event['event_id'] or answer['type'] != 'execution_receipted':
                     continue
                 task_id = self.h(stream['task_id'])
                 if self.csrf:
                     task_id = '<a href="/tasks/{}">{}</a>'.format(quote(stream['task_id'], safe=''), task_id)
-                out.append('<li>{} · {} · {} · {} · {}</li>'.format(
+                out.append('<li>{} · {} · {}{}{}</li>'.format(
                     task_id, self.h(event['payload']['request_id']), self.h(answer['occurred_at']),
-                    self.h(answer['payload']['outcome']), self.h(answer['payload']['execution_ref'])))
+                    self.identity_note(answer), self.receipt(event['payload'], answer)))
         if out:
-            return '<details><summary>{}</summary><p>{}</p><ul>{}</ul></details>'.format(
-                self.t('执行回执', 'Execution receipts'), self.execution_only(), ''.join(out))
+            return '<details><summary>{}</summary><ul>{}</ul></details>'.format(
+                self.t('执行回执', 'Execution receipts'), ''.join(out))
         return ''
 
     def blocked_handoffs(self, task):
         notices = []
         for handoff in task['blocked_handoffs']:
-            reasons = ['{} · {}'.format(self.t(*HANDOFF_REASONS[b['status']]), self.h(b['request_id']))
+            reasons = ['{} · {}'.format(self.block_reason(b), self.h(b['request_id']))
                        for b in handoff['approval_blockers']]
             notices.append('<p class="meta">{} · {} · {}</p>'.format(
                 self.t('下一岗暂不能签领', 'Handoff blocked'), self.h(handoff['next_role']), ' / '.join(reasons)))
@@ -926,10 +1005,16 @@ class EventPage:
     def task(self, task):
         stream = task['stream']
         dispatch = task['dispatch']
-        out = [self.fields([('单号', 'Task ID', task['task_id']), ('目标', 'Goal', dispatch.get('goal')),
+        by_id = {}
+        out = []
+        for _, request, status in requests_in([stream]):
+            by_id[request['event_id']] = request['payload'], status
+            if status:
+                out.append(self.request(stream, request, pending=status))
+        out.append(self.fields([('单号', 'Task ID', task['task_id']), ('目标', 'Goal', dispatch.get('goal')),
                             ('执行人', 'Assignee', dispatch.get('assignee')), ('复核人', 'Reviewer', dispatch.get('reviewer')),
                             ('验收人', 'Acceptor', dispatch.get('acceptor')), ('条件', 'Criteria', dispatch.get('criteria')),
-                            ('下一岗', 'Next role', task['next_role'])])]
+                            ('下一岗', 'Next role', task['next_role'])]))
         if stream['error']:
             out.append('<p>{} {}</p>'.format(self.t('记录损坏，以下仅为可核部分。', 'Damaged history; verified prefix shown.'),
                                               self.h(stream['error'])))
@@ -947,6 +1032,10 @@ class EventPage:
                     preview = original_text(filename, data)
             except (KeyError, TypeError, OSError, RuntimeError, ValueError):
                 same, status = False, self.t(*ORIGINAL_MISSING)
+                root_id = ref.get('root_id', 'project')
+                if (not self.csrf and isinstance(root_id, str) and root_id and root_id != 'project'
+                        and root_id not in (self.roots or {})):
+                    status = self.t('原件根没登记', 'Original root not registered')
             name = '{} ({})'.format(self.data(ref.get('item_id')), self.data(ref.get('path')))
             if self.csrf and same and ref.get('item_id'):
                 name = '<a href="/artifacts/{}">{}</a>'.format(artifact_id(delivery['event_id'], ref['item_id']), name)
@@ -959,12 +1048,18 @@ class EventPage:
         for event in stream['events']:
             kind, p = event['type'], event['payload']
             stage = p['decision'] if kind == 'acceptance_decided' else kind
-            out.append('<li>{} · {} · {}'.format(self.h(event['occurred_at']), self.t(*EVENT_TITLES[stage]), self.h(event['actor_role'])))
+            out.append('<li>{} · {} · {}{}'.format(self.h(event['occurred_at']), self.t(*EVENT_TITLES[stage]),
+                                                   self.h(event['actor_role']), self.identity_note(event)))
             if kind == 'approval_requested':
-                out.append(self.request(stream, event, False))
+                if not events_api.human_request_category(p):
+                    out.append('<details><summary>{} · {}</summary>{}</details>'.format(
+                        self.t('旧请示详情', 'Archived request details'), self.h(p['request_id']), self.request(stream, event)))
+                elif by_id[event['event_id']][1]:
+                    out.append(' · ' + self.h(p['request_id']))
+                else:
+                    out.append(self.request(stream, event))
             elif kind == 'approval_decided':
-                identity = decision_identity(self.lang, event['actor_source'], event['identity_status'])
-                out.append(' · {} · {} · {}'.format(self.t(*CHOICES[p['choice']]), self.h(p['reason']), self.h(identity)))
+                out.append(' · {} · {}'.format(self.h(self.choice_label(p['choice'])), self.h(p['reason'])))
             elif kind == 'review_recorded':
                 out.append(self.fields([('结论', 'Verdict', p['verdict']), ('审核理由', 'Review findings', p['checks']),
                                         ('审核记录', 'Review record', p['review_ref'])]))
@@ -972,7 +1067,8 @@ class EventPage:
                 out.append(self.fields([('理由', 'Reason', p['reason']), ('未达条件', 'Unmet criteria', p.get('unmet_criteria', [])),
                                         ('下一岗', 'Next role', p['next_role']), ('后续动作', 'Follow-up action', p['action'])]))
             elif kind == 'execution_receipted':
-                out.append(' · {} · {} · {}'.format(self.h(p['outcome']), self.h(p['execution_ref']), self.execution_only()))
+                request, _ = by_id.get(event['responds_to'], ({}, None))
+                out.append(self.receipt(request, event))
             else:
                 info_fields = {'run_started': ('run_id', 'provider', 'model', 'effort'), 'run_finished': ('run_id', 'outcome', 'exit_status'),
                                'delivery_submitted': ('revision',), 'default_applied': ('action',),
@@ -1057,14 +1153,13 @@ def render_view(project, view, lang=None, *, task_id=None, csrf_token=None, root
         if not content:
             content = '<p>{}</p>'.format(LABELS[lang]['none'])
         content += page.execution_receipts(requests)
-        if not csrf_token:
-            content += page.offline()
     elif view == 'task':
         stream = events_api.read_task(project, task_id)
         if not stream['events'] and not stream['error']:
             raise KeyError(task_id)
         task = task_event_records([stream], [])[-1]
-        title, content = task['title'], page.blocked_handoffs(task) + page.task(task)
+        title = '{} · {}'.format(page.t('任务单', 'Task'), task['task_id'])
+        content = page.task(task) + page.blocked_handoffs(task)
     else:
         raise KeyError(view)
     return ('<!doctype html><html lang="{}"><head><meta charset="utf-8"><meta name="viewport" '
@@ -1148,8 +1243,6 @@ def render(project, lang=None, today=None, *, csrf_token=None, roots=None):
         out.append('<p class="empty">{}</p>'.format(h(labels['none'] if waiting_available else labels['empty'])))
     if streams:
         out.extend([page.inbox(requests), page.execution_receipts(requests)])
-        if not csrf_token:
-            out.append(page.offline())
     if csrf_token:
         out.append('<p><a href="/inbox">{}</a></p>'.format(page.t('收件箱', 'Inbox')))
     if notes:
@@ -1228,7 +1321,7 @@ def status_line(project, lang=None, today=None):
             return no_records_line(language)
         active, _, _ = task_overview(tasks, today)
         running = sum(task['state'] in ('dispatched', 'running') for task in active)
-        waiting = len(board_waiting(card, today, requests)[0]) + sum(pending for _, _, pending in requests)
+        waiting = len(board_waiting(card, today, requests)[0]) + sum(1 for _, _, pending in requests if pending)
         if language == 'en':
             return 'Fleet: {} running · {} waiting for you'.format(running, waiting)
         return '舰队：{} 在跑 · {} 等你'.format(running, waiting)

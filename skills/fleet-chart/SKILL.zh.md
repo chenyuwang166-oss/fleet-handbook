@@ -29,9 +29,13 @@ python -X utf8 skills/fleet-chart/scripts/fleet_chart.py /path/to/my-project/fle
 
 交件重投保留原回应对象。交付项编号、原件和回单字节相同，改名后或验收后重投仍取回首次回执。带上每个原件的 `sha256` 和首次回执里的 `receipt_sha256`，即使文件已删除，也能取回该回执。退回后再交，回应那条退回事件，登记为新的一件，可重新签收。复核时用 `provider` 填写实际复核厂商。
 
-下一岗动作限 `archive`、`revise`、`reassign`、`review`、`prepare`（在项目内准备待人审的材料）、`hold`、`escalate`、`record`。对外发送、花钱、删除、推送等事项先立请示，在执行会话确认，用命令行 `execution-receipt` 登记结果。
+下一岗动作限 `archive`、`revise`、`reassign`、`review`、`prepare`（在项目内准备待人审的材料）、`hold`、`escalate`、`record`。内部调研等日常工作由验收人定，验收通过即可交下一岗签领。
 
-运行 `python -X utf8 skills/fleet-chart/scripts/fleet_board_server.py --project <项目目录>`，打开终端打印的一次性登录链接。链接从启动时起 30 分钟内可用一次，会话从登录时起有效 30 分钟。需要新链接时，按 Ctrl+C 停止服务后重新启动。网页可查任务单、原件、收件箱和值守记录。只有交给人的内部审阅请示可以在网页上批准、拒绝或退回，并须填写理由。“本机页面，未核身份”表示回执记录了答复来自本机网页，具体由谁操作未经核实。对外事项到执行会话确认。同一张单有请示时，须等每件都获明确批准，下一岗才能签领。拒绝、退回或超期按默认做法处理，都会挡住签领。
+只有定方向（`direction`）、对外承诺（`external_commitment`）、花钱（`spend`）、删除（`delete`）可以发请示。旧名 `external_send`、`send_email`、`push` 都归对外承诺。用 `action_class` 写明类别，`authorized_role` 填 `human`。`question` 直接问人要定的事，例如“这一期要把目标从调研扩大到制作样稿吗？” `options` 里每项写选项名 `choice`、具体后果 `consequence`，以及下一岗能否接着办的布尔值 `proceeds`。例如，“扩大目标”让下一岗制作样稿，“维持原目标”让下一岗整理调研报告，两项都填 `true`；“暂缓”让下一岗等新安排，填 `false`。`recommendation` 填所荐选项，`reason` 解释为什么推荐。验收理由另列在选项下方，标为“参考”。
+
+运行 `python -X utf8 skills/fleet-chart/scripts/fleet_board_server.py --project <项目目录>`，打开终端打印的一次性登录链接。链接从启动起 30 分钟内可用一次，会话从登录起有效 30 分钟。按 Ctrl+C 停止后重启可取新链接。网页可查任务单、原件、请示和值守记录。四类请示都由人在执行会话里当面确认，包括对外发送和推送。看板只展示登记的确认和执行回执。“执行会话登记，未核身份”表示登记来源已知，板上无法验证发言人身份。
+
+在执行会话用 `execution-receipt` 回应原请示。照常填写 `execution_ref` 和 `outcome`。在 `confirmation` 里记下所选选项 `choice`、人的原话 `human_quote`、可回查的会话标识 `session_ref`、带时区的确认时间 `confirmed_at`。缺项可再回应同一请示，补交一份完整确认。下一岗签领前对照会话核实原话。对每件待决请示，同一份回执须记全四项，且所选项声明 `proceeds: true`，下一岗才能签领。每件请示只认一次完整确认。人改主意，或旧选项缺少声明时，为同一事项和类别冻结新的 `case_id`、另用新的 `request_id`，发请示时用 `--responds-to` 指向旧请示的事件编号。旧请示留作历史。超期默认暂缓或上报仍挡住签领。旧回执上的“本机页面，未核身份”表示当时的答复来自本机网页。
 
 ## 周报卡和存成图片
 

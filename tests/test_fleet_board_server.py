@@ -20,7 +20,9 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from test_fleet_board import LANGUAGES, PageText, ROOT, TODAY, board, make_project, write, write_task
-from test_fleet_events import CRITERION, approval_payload, dispatch_payload, events, snapshot
+from test_fleet_events import (
+    CRITERION, approval_payload, dispatch_payload, events, execution_payload, snapshot, write_recorded_approval,
+)
 
 
 SCRIPT = ROOT / 'skills/fleet-chart/scripts/fleet_board_server.py'
@@ -51,9 +53,17 @@ class ProjectCase(unittest.TestCase):
         return self.add('context_frozen', None if head == 'root' else head,
                         'Coordinator', snapshot(case), task=task)['event_id']
 
-    def request_review(self, case, category='internal_review_only', role='human', task=TASK):
+    def request_review(self, case, category='direction', role='human', task=TASK):
         return self.add('approval_requested', self.freeze(case, task), 'Coordinator',
                         approval_payload(case, category, role), task=task)['event_id']
+
+    def archived_request(self, case, category='internal_review_only', **metadata):
+        payload = dict(case_id=case, request_id=case, action_class=category,
+                       options=['approve', 'reject', 'return'], authorized_role='human',
+                       recommendation='approve', reason='Ready for review', subject_ref='report.md',
+                       policy_ref='policy.md', due_at=None, default_action=None)
+        return write_recorded_approval(self.project, TASK, 'approval_requested', self.freeze(case),
+                                       'Coordinator', payload, **metadata)['event_id']
 
     def dispatch(self):
         words = LANGUAGES['zh']
@@ -92,14 +102,14 @@ class ProjectCase(unittest.TestCase):
 
 class BoardProjectionTests(ProjectCase):
     def test_quoted_request_markers_merge_with_the_event_card(self):
-        self.request_review('choose-format')
+        self.request_review('choose-direction')
         for quote_char in ('"', "'", '`', ''):
             with self.subTest(quote=quote_char):
                 write(self.project, 'AGENTS.md', '## Decisions needed\n'
-                      '- Original reminder (request_id: {0}choose-format{0})\n'
-                      '- Separate reminder (request_id: {0}other-format{0})\n'.format(quote_char))
+                      '- Original reminder (request_id: {0}choose-direction{0})\n'
+                      '- Separate reminder (request_id: {0}other-direction{0})\n'.format(quote_char))
                 waiting = PageText(board.render(self.project, 'en', TODAY)).section('waiting').text
-                self.assertIn('choose-format', waiting)
+                self.assertIn('choose-direction', waiting)
                 self.assertNotIn('Original reminder', waiting)
                 self.assertIn('Separate reminder', waiting)
 
@@ -150,25 +160,27 @@ class BoardProjectionTests(ProjectCase):
 
     def test_next_role_shows_each_blocking_request_and_outcome(self):
         self.accept(self.submit(self.dispatch()), 'passed')
-        request = self.request_review('layout')
+        request = self.request_review('direction')
         page = PageText(board.render(self.project, 'zh', TODAY))
-        self.assertIn('等批复 · layout', page.section('done').text)
-        self.add('approval_decided', request, 'human', dict(case_id='layout', choice='approve', reason='Checked'),
-                 actor_source='local_page')
+        self.assertIn('等批复 · direction', page.section('done').text)
+        write_recorded_approval(self.project, TASK, 'approval_decided', request, 'human',
+                               dict(case_id='direction', choice='approve', reason='Checked'),
+                               actor_source='execution_session', identity_status='unverified')
         self.assertNotIn('下一岗暂不能签领', PageText(board.render(self.project, 'zh', TODAY)).text)
 
         for choice in ('reject', 'return', 'hold', 'escalate'):
             case = 'request-' + choice
-            payload = approval_payload(case, 'internal_review_only')
+            payload = approval_payload(case, 'direction')
             if choice in ('hold', 'escalate'):
                 payload.update(default_action=choice, due_at='2000-01-01T00:00:00Z')
             parent = self.add('approval_requested', self.freeze(case), 'Coordinator', payload)['event_id']
             if choice in ('hold', 'escalate'):
                 self.add('default_applied', parent, 'Coordinator', dict(action=choice))
             else:
-                self.add('approval_decided', parent, 'human', dict(case_id=case, choice=choice, reason='Checked'),
-                         actor_source='local_page')
-        self.request_review('check-source')
+                write_recorded_approval(self.project, TASK, 'approval_decided', parent, 'human',
+                                       dict(case_id=case, choice=choice, reason='Checked'),
+                                       actor_source='execution_session', identity_status='unverified')
+        self.request_review('choose-direction')
         for lang, reasons in (
                 ('zh', ('请示已被拒绝', '请示已被退回', '超期默认暂缓', '超期默认上报', '等批复')),
                 ('en', ('Request rejected', 'Request returned', 'Default hold after expiry',
@@ -177,20 +189,21 @@ class BoardProjectionTests(ProjectCase):
                 # An open handoff remains visible after acceptance leaves the seven-day window.
                 old = PageText(board.render(self.project, lang, '2026-11-25'))
                 task = PageText(board.render_view(self.project, 'task', lang, task_id=TASK))
-                ids = ('request-reject', 'request-return', 'request-hold', 'request-escalate', 'check-source')
+                ids = ('request-reject', 'request-return', 'request-hold', 'request-escalate', 'choose-direction')
                 for visible in (old.section('active').text, task.text):
                     self.assertIn('Archive', visible)
                     for reason, request_id in zip(reasons, ids):
                         self.assertIn(reason + ' · ' + request_id, visible)
 
     def test_offline_inbox_and_status_line_are_read_only(self):
-        self.request_review('choose-format')
+        self.request_review('choose-direction')
         self.request_review('send-report', 'external_send')
         before = {p: p.read_bytes() for p in self.project.rglob('*') if p.is_file()}
         page = PageText(board.render(self.project, 'zh', TODAY))
         waiting = page.section('waiting')
-        for value in ('choose-format', 'send-report', '起本机服务后才能在这里批'):
+        for value in ('choose-direction', 'send-report', '会话'):
             self.assertIn(value, waiting.text)
+        self.assertNotIn('起本机服务后才能在这里批', waiting.text)
         self.assertFalse(any(n.tag == 'button' for n in page.root.nodes()))
         self.assertIn('2', board.status_line(self.project, 'zh', TODAY))
         self.assertEqual(before, {p: p.read_bytes() for p in self.project.rglob('*') if p.is_file()})
@@ -295,8 +308,8 @@ class BoardServerTests(ProjectCase):
         self.assertEqual(self.http('GET', '/watch')[0], 200)
         self.assertIn(self.http('POST', '/session', creds, {'Origin': self.origin})[0], (400, 401, 403))
 
-    def test_printed_fragment_link_exchanges_and_preserves_decision_access(self):
-        request = self.request_review('choose-format')
+    def test_printed_fragment_link_exchanges_and_opens_read_only_inbox(self):
+        request = self.request_review('choose-direction')
         process = subprocess.Popen([sys.executable, '-B', '-X', 'utf8', str(SCRIPT),
                                     '--project', str(self.project)],
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -343,7 +356,11 @@ class BoardServerTests(ProjectCase):
         self.assertIn(script, board_page)
         self.assertNotIn(b'http-equiv="Content-Security-Policy"', board_page)
         self.assertEqual(self.http('POST', '/session', fields, {'Origin': self.origin})[0], 403)
-        self.assertEqual(self.decision(request)[0], 201)
+        status, _, inbox = self.http('GET', '/inbox')
+        self.assertEqual(status, 200)
+        self.assertIn(b'choose-direction', inbox)
+        self.assertEqual(self.decision(request)[0], 403)
+        self.assertEqual(self.records()[-1]['event_id'], request)
 
     def test_unused_link_expires_after_half_an_hour(self):
         fields = dict(passcode=self.server.passcode, csrf_token=self.login_form())
@@ -371,7 +388,7 @@ class BoardServerTests(ProjectCase):
         self.assertEqual(self.http('GET', '/inbox')[0], 200)
 
     def test_host_origin_and_csrf_checks_precede_decision(self):
-        request = self.request_review('choose-format')
+        request = self.request_review('choose-direction')
         self.login()
         url = self.decision_path(request)
         data = dict(choice='approve', reason='Checked the brief', csrf_token=self.csrf, base_rev=request)
@@ -387,37 +404,29 @@ class BoardServerTests(ProjectCase):
         self.assertIn(self.http('POST', url, data, {'Origin': self.origin})[0], (401, 403))
         self.assertEqual(self.records()[-1]['event_id'], request)
 
-    def test_changed_head_requires_a_fresh_decision(self):
-        request = self.request_review('choose-format')
-        latest = self.request_review('choose-title')
+    def test_current_and_stale_decision_forms_are_both_denied(self):
+        request = self.request_review('choose-direction')
+        latest = self.request_review('choose-scope')
         self.login()
-        status, _, _ = self.decision(request, base_rev=request)
-        self.assertEqual(status, 409)
-        self.assertEqual(self.records()[-1]['event_id'], latest)
-        status, _, _ = self.decision(request, base_rev=latest)
-        self.assertEqual(status, 201)
+        for base in (request, latest):
+            with self.subTest(base=base):
+                self.assertEqual(self.decision(request, base_rev=base)[0], 403)
+                self.assertEqual(self.records()[-1]['event_id'], latest)
 
-    def test_business_request_id_requires_an_unambiguous_task(self):
+    def test_business_and_event_ids_cannot_write_across_tasks(self):
         self.login()
-        name = '选择格式'
-        request = self.request_review(name)
-        status, _, reply = self.decision(quote(name, safe=''), base_rev=request)
-        self.assertEqual(status, 201, reply)
-        self.assertEqual(json.loads(reply)['receipt']['responds_to'], request)
-        name = 'choose-title'
+        name = '选择方向'
         first = self.request_review(name)
         second = self.request_review(name, task='summary')
-        status, _, _ = self.decision(name, base_rev=first)
-        self.assertEqual(status, 409)
-        for task, request in ((TASK, first), ('summary', second)):
-            with self.subTest(task=task):
-                self.assertEqual(events.read_task(self.project, task)['head'], request)
-                status, _, reply = self.decision(request, base_rev=request)
-                self.assertEqual(status, 201, reply)
-                self.assertEqual(json.loads(reply)['receipt']['task_id'], task)
+        for route, head in ((first, first), (second, second), (quote(name, safe=''), second)):
+            with self.subTest(route=route):
+                self.assertEqual(self.decision(route, base_rev=head)[0], 403)
+        for task, head in ((TASK, first), ('summary', second)):
+            self.assertEqual(events.read_task(self.project, task)['head'], head)
+            self.assertIn(name, PageText(self.http('GET', '/tasks/' + task)[2].decode()).text)
 
     def test_browser_forms_and_session_expiry(self):
-        request = self.request_review('choose-format')
+        request = self.request_review('choose-direction')
         self.assertEqual(self.http('GET', '/')[1]['Referrer-Policy'], 'same-origin')
         status, headers, _ = self.http('POST', '/session',
                                        {'passcode': self.server.passcode, 'csrf_token': self.login_form()},
@@ -430,23 +439,19 @@ class BoardServerTests(ProjectCase):
         status, headers, page = self.http('GET', headers['Location'])
         self.assertEqual(status, 200)
         self.assertEqual(headers['Referrer-Policy'], 'same-origin')
-        form = next(n for n in PageText(page.decode()).root.nodes()
-                    if n.tag == 'form' and n.attrs.get('action') == self.decision_path(request))
-        fields = {n.attrs['name']: n.attrs.get('value', '') for n in form.nodes()
-                  if n.tag == 'input' and n.attrs.get('name')}
-        fields.update(choice='approve', reason='Checked the brief')
-        status, _, body = self.http('POST', form.attrs['action'], fields, {'Origin': self.origin}, form=True)
-        self.assertEqual(status, 201, body)
-        self.assertIn('本机页面，未核身份', PageText(body.decode()).text)
+        self.assertNotIn(self.decision_path(request).encode(), page)
+        fields = dict(choice='approve', reason='Checked the brief', csrf_token=self.server.csrf, base_rev=request)
+        status, _, _ = self.http('POST', self.decision_path(request), fields, {'Origin': self.origin}, form=True)
+        self.assertEqual(status, 403)
         now = time.monotonic()
         with patch.object(server_module, 'time') as clock:
             clock.monotonic.return_value = now + lifetime + 1
             self.assertEqual(self.http('GET', '/inbox')[0], 401)
-            self.assertEqual(self.http('POST', form.attrs['action'], fields,
+            self.assertEqual(self.http('POST', self.decision_path(request), fields,
                                        {'Origin': self.origin}, form=True)[0], 401)
 
     def test_other_writes_are_unavailable(self):
-        request = self.request_review('choose-format')
+        request = self.request_review('choose-direction')
         self.login()
         data = {'csrf_token': self.csrf}
         for suffix in ('dispatch', 'submit', 'receive', 'review', 'accept', 'execution-receipt'):
@@ -459,84 +464,271 @@ class BoardServerTests(ProjectCase):
                                         {'Origin': self.origin})[0], (404, 405))
         self.assertEqual(self.records()[-1]['event_id'], request)
 
-    def test_human_internal_forms_and_replay_receipt(self):
+    def test_legacy_internal_request_stays_in_history_without_blocking_or_offering_a_vote(self):
+        passed = self.accept(self.submit(self.dispatch()), 'passed')
+        request = self.archived_request('internal-review', actor_source='cli', identity_status='unverified')
+        write(self.project, 'AGENTS.md', '## Decisions needed\n'
+              '- Old layout reminder (request_id: "internal-review")\n'
+              '- Choose the publishing direction\n')
         self.login()
-        for choice in ('approve', 'reject', 'return'):
-            with self.subTest(choice=choice):
-                request = self.request_review('choose-' + choice)
-                status, _, body = self.http('GET', '/inbox')
-                self.assertEqual(status, 200)
-                page = PageText(body.decode())
-                form = next(n for n in page.root.nodes()
-                            if n.tag == 'form' and n.attrs.get('action') == self.decision_path(request))
-                self.assertEqual({n.attrs.get('value') for n in form.nodes() if n.tag == 'button'},
-                                 {'approve', 'reject', 'return'})
-                status, _, response = self.decision(request, choice, base_rev=request)
-                self.assertIn(status, (200, 201), response)
-                receipt = json.loads(response)['receipt']
-                self.assertEqual((receipt['actor_role'], receipt['actor_source'], receipt['identity_status']),
-                                 ('human', 'local_page', 'unverified'))
-                self.assertEqual(receipt['responds_to'], request)
-                # Retry the same form including the previous head after the first write.
-                status, _, again = self.decision(request, choice, base_rev=request)
-                self.assertEqual(status, 200, again)
-                self.assertEqual(json.loads(again)['receipt'], receipt)
-                status, _, _ = self.decision(request, 'return' if choice == 'reject' else 'reject')
-                self.assertEqual(status, 409)
-                decided = [e for e in self.records() if e['type'] == 'approval_decided'
-                           and e['responds_to'] == request]
-                self.assertEqual(decided, [receipt])
-                self.assertNotIn(self.decision_path(request).encode(), self.http('GET', '/inbox')[2])
-        self.assertIn('本机页面，未核身份', PageText(self.http('GET', '/tasks/report')[2].decode()).text)
+        self.assertNotIn('internal-review', PageText(self.http('GET', '/inbox')[2].decode()).text)
+        pending = PageText(self.http('GET', '/')[2].decode()).section('waiting')
+        self.assertNotIn('internal-review', pending.text)
+        self.assertNotIn('Old layout reminder', pending.text)
+        self.assertIn('Choose the publishing direction', pending.text)
+        self.assertIn('1 等你', board.status_line(self.project, 'zh', TODAY))
+        detail = PageText(self.http('GET', '/tasks/report')[2].decode())
+        archive = next(n for n in detail.root.nodes() if n.tag == 'details' and 'internal-review' in n.text)
+        self.assertNotIn('open', archive.attrs)
+        for recorded in ('拒绝', '退回', '推荐 批准', 'Check the table'):
+            self.assertIn(recorded, archive.text)
+        self.assertNotIn('请到执行的会话里确认', archive.text)
+        self.assertNotIn('下一岗暂不能签领', detail.text)
+        before = self.records()
+        for choice in ('approve', 'approve', 'reject', 'return'):
+            self.assertEqual(self.decision(request, choice)[0], 403)
+        self.assertEqual(self.records(), before)
+        self.add('handoff_claimed', passed['event_id'], 'Archive',
+                 dict(handoff_id=events.handoff_id(passed), receiver_role='Archive'))
 
-    def test_decision_history_and_replayed_receipt_use_recorded_identity(self):
-        request = self.request_review('format')
-        answer = self.add('approval_decided', request, 'human', dict(
-            case_id='format', choice='approve', reason='Checked the brief'), actor_source='local_page')
+    def test_historical_decision_identity_uses_recorded_fields_and_tolerates_missing_ones(self):
+        request = self.archived_request('internal-review', actor_source='cli', identity_status='unverified')
+        answer = write_recorded_approval(self.project, TASK, 'approval_decided', request, 'human',
+                                        dict(case_id='internal-review', choice='approve', reason='Checked the brief'),
+                                        actor_source='local_page', identity_status='unverified')
         slot = self.project / 'fleet/events/tasks' / answer['stream_id'] / (answer['base_rev'] + '.json')
         self.login()
-        fields = dict(choice='approve', reason='Checked the brief', csrf_token=self.csrf, base_rev=request)
-        # Load a historical receipt as a different writer would have recorded it.
-        for source, identity in (('review_session', 'unverified'), ('local_page', 'verified'),
-                                 ('<reviewer>', '<identity>')):
-            record = dict(answer, actor_source=source, identity_status=identity)
+        for source, identity in (('local_page', 'unverified'), ('review_session', 'unverified'),
+                                 ('local_page', 'verified'), ('<reviewer>', '<identity>'),
+                                 (None, 'unverified'), ('local_page', None), (None, None)):
+            record = dict(answer)
+            for field, value in (('actor_source', source), ('identity_status', identity)):
+                if value is None:
+                    del record[field]
+                else:
+                    record[field] = value
             del record['record_hash']
             record['record_hash'] = events.digest(record)
             slot.write_bytes(events.canonical_bytes(record))
-            for lang in ('zh', 'en'):
+            for lang, local, unknown in (('zh', '本机页面，未核身份', '来源不明'),
+                                         ('en', 'Local page, identity unverified', 'Unknown source')):
                 with self.subTest(source=source, identity=identity, lang=lang), patch.object(self.server, 'lang', lang):
-                    detail = self.http('GET', '/tasks/report')
-                    receipt = self.http('POST', self.decision_path(request), fields, {'Origin': self.origin}, form=True)
-                    for status, _, body in (detail, receipt):
-                        self.assertEqual(status, 200, body)
-                        visible = PageText(body.decode()).text
+                    status, _, body = self.http('GET', '/tasks/report')
+                    self.assertEqual(status, 200)
+                    visible = PageText(body.decode()).text
+                    self.assertIn('Checked the brief', visible)
+                    if source is None or identity is None:
+                        self.assertIn(unknown, visible)
+                        self.assertNotIn(local, visible)
+                    elif (source, identity) == ('local_page', 'unverified'):
+                        self.assertIn(local, visible)
+                    else:
                         self.assertIn(source, visible)
                         self.assertIn(identity, visible)
-                        self.assertNotIn('本机页面，未核身份', visible)
-                        self.assertNotIn('Local page, identity unverified', visible)
-                        self.assertNotIn(b'<reviewer>', body)
+                        self.assertNotIn(local, visible)
+                    self.assertNotIn(b'<reviewer>', body)
+            self.assertEqual(self.decision(request, 'approve', base_rev=request)[0], 403)
+            self.assertEqual(self.records()[-1], record)
 
-    def test_external_and_other_role_requests_are_read_only(self):
+    def test_all_human_request_categories_and_external_aliases_are_read_only(self):
         self.login()
-        for category, role in (('external_send', 'human'), ('spend', 'human'), ('delete', 'human'),
-                               ('push', 'human'), ('internal_review_only', 'Reviewer')):
-            with self.subTest(category=category, role=role):
-                request = self.request_review('choose-' + category, category, role)
+        for category in ('direction', 'external_commitment', 'spend', 'delete', 'external_send', 'push', 'send_email'):
+            with self.subTest(category=category):
+                case = 'request-' + category
+                request = self.request_review(case, category)
                 _, _, inbox = self.http('GET', '/inbox')
-                self.assertIn(('choose-' + category).encode(), inbox)
+                self.assertIn(case, PageText(inbox.decode()).text)
                 self.assertNotIn(self.decision_path(request).encode(), inbox)
-                if role == 'human':
-                    self.assertIn('会话', PageText(inbox.decode()).text)
+                self.assertIn('会话', PageText(inbox.decode()).text)
                 for choice in ('approve', 'reject', 'return'):
                     self.assertEqual(self.decision(request, choice)[0], 403)
                 self.assertEqual(self.records()[-1]['event_id'], request)
-                if role == 'human':
+                if category != 'direction':
                     self.add('execution_receipted', request, 'Coordinator',
                              dict(execution_ref='receipt.md', outcome='Filed by executor'),
                              actor_source='execution_session')
-                    status, _, task = self.http('GET', '/tasks/report')
+                    for route in ('/tasks/report', '/inbox'):
+                        status, _, page = self.http('GET', route)
+                        self.assertEqual(status, 200)
+                        self.assertIn('Filed by executor', PageText(page.decode()).text)
+
+    def test_incomplete_execution_confirmation_stays_in_inbox_and_names_missing_fields(self):
+        self.accept(self.submit(self.dispatch()), 'passed')
+        self.login()
+        labels = {'choice': '所选选项', 'human_quote': '人的原话', 'session_ref': '会话标识', 'confirmed_at': '确认时间'}
+        for key in [None, *labels]:
+            with self.subTest(missing=key):
+                case = 'external-' + (key or 'all')
+                request = self.request_review(case, 'external_commitment')
+                partial = execution_payload()
+                quote_text = 'Please <proceed> with ' + case + '.'
+                partial['confirmation']['human_quote'] = quote_text
+                if key:
+                    del partial['confirmation'][key]
+                    missing = labels[key]
+                else:
+                    del partial['confirmation']
+                    missing = '、'.join(labels.values())
+                self.add('execution_receipted', request, 'Coordinator', partial, actor_source='execution_session')
+                for route in ('/inbox', '/tasks/report'):
+                    status, _, body = self.http('GET', route)
                     self.assertEqual(status, 200)
-                    self.assertIn('Filed by executor', PageText(task.decode()).text)
+                    page = PageText(body.decode())
+                    card = next(n for n in page.root.nodes() if n.tag == 'article' and case in n.text)
+                    self.assertIn('确认缺少' + missing, card.text)
+                    self.assertIn('执行会话登记，未核身份', page.text)
+                    if route == '/tasks/report':
+                        self.assertIn('下一岗暂不能签领 · Archive · 确认缺少' + missing + ' · ' + case, page.text)
+                self.assertIn('1 等你', board.status_line(self.project, 'zh', TODAY))
+                full = execution_payload()
+                full['confirmation']['human_quote'] = quote_text
+                self.add('execution_receipted', request, 'Coordinator', full, actor_source='execution_session')
+                self.assertIn('0 等你', board.status_line(self.project, 'zh', TODAY))
+                self.assertNotIn('下一岗暂不能签领', PageText(board.render(self.project, 'zh', TODAY)).text)
+                for route in ('/inbox', '/tasks/report'):
+                    status, _, body = self.http('GET', route)
+                    self.assertEqual(status, 200)
+                    self.assertNotIn(b'<proceed>', body)
+                    page = PageText(body.decode())
+                    receipt = next(n for n in page.root.nodes() if n.tag == 'li'
+                                   and '所选选项 批准' in n.text and quote_text in n.text
+                                   and '确认缺少' not in n.text)
+                    for value in ('所选选项 批准', full['confirmation']['session_ref'], full['confirmation']['confirmed_at'],
+                                  '执行会话登记，未核身份'):
+                        self.assertIn(value, receipt.text)
+                    if route == '/inbox':
+                        self.assertFalse(any(n.tag == 'article' for n in page.root.nodes()))
+                self.assertEqual(self.decision(request)[0], 403)
+
+    def test_complete_negative_confirmation_closes_inbox_but_blocks_handoff(self):
+        self.accept(self.submit(self.dispatch()), 'passed')
+        self.login()
+        for choice, zh, en in (('reject', '拒绝', 'Reject'), ('return', '退回', 'Return')):
+            case = 'proposal-' + choice
+            request = self.request_review(case)
+            payload = execution_payload(choice)
+            self.add('execution_receipted', request, 'Coordinator', payload, actor_source='execution_session')
+            for lang, reason, identity in (('zh', zh, '执行会话登记，未核身份'),
+                                           ('en', en, 'Recorded in the execution session, identity unverified')):
+                with self.subTest(choice=choice, lang=lang), patch.object(self.server, 'lang', lang):
+                    for route in ('/inbox', '/tasks/report'):
+                        status, _, body = self.http('GET', route)
+                        self.assertEqual(status, 200)
+                        page = PageText(body.decode())
+                        outcome = approval_payload(case, 'direction')['options'][1 if choice == 'reject' else 2]['consequence']
+                        notice = ('“{}”不放行' if lang == 'zh' else '“{}” blocks handoff').format(reason) + ' · ' + outcome
+                        self.assertIn(notice, page.text)
+                        self.assertIn(identity, page.text)
+                        if route == '/inbox':
+                            self.assertFalse(any(n.tag == 'article' for n in page.root.nodes()))
+                        else:
+                            self.assertIn(notice + ' · ' + case, page.text)
+            self.assertIn('0 等你', board.status_line(self.project, 'zh', TODAY))
+
+    def test_replacement_with_custom_choices_keeps_the_first_confirmation_in_history(self):
+        self.accept(self.submit(self.dispatch()), 'passed')
+        self.login()
+        choices = [
+            dict(choice='扩大目标', consequence='制作样稿', proceeds=True),
+            dict(choice='维持原目标', consequence='等待新安排', proceeds=False),
+        ]
+        first = None
+        for case, choice in (('initial-scope', '维持原目标'), ('revised-scope', '扩大目标')):
+            frozen = self.freeze(case)
+            payload = dict(approval_payload(case, 'direction'), options=choices, recommendation='扩大目标')
+            request = self.add('approval_requested', first or frozen, 'Coordinator', payload)['event_id']
+            self.add('execution_receipted', request, 'Coordinator', execution_payload(choice),
+                     actor_source='execution_session')
+            status, _, body = self.http('GET', '/tasks/report')
+            self.assertEqual(status, 200)
+            detail = PageText(body.decode()).text
+            self.assertIn('“维持原目标”不放行 · 等待新安排', detail)
+            if first is None:
+                self.assertIn('下一岗暂不能签领', detail)
+                first = request
+            else:
+                self.assertIn('替代请示 initial-scope', detail)
+                self.assertIn('所选选项 扩大目标', detail)
+                self.assertNotIn('下一岗暂不能签领', detail)
+
+    def test_legacy_external_request_displays_only_known_facts(self):
+        first = self.archived_request('send-report', 'external_send', actor_source='cli')
+        case = 'send-summary'
+        self.freeze(case)
+        old = dict(approval_payload(case, 'external_send'), options=['approve', 'reject'], subject_ref='report.md')
+        del old['question']
+        write_recorded_approval(self.project, TASK, 'approval_requested', first, 'Coordinator', old, actor_source='cli')
+        self.login()
+        for route in ('/inbox', '/tasks/report'):
+            with self.subTest(route=route):
+                status, _, body = self.http('GET', route)
+                self.assertEqual(status, 200)
+                page = PageText(body.decode())
+                for fact in ('send-report', '来源不明', '未记录请示问句', '未记录后果', '未声明能否签领', 'Ready for review'):
+                    self.assertIn(fact, page.text)
+                self.assertIn(case, page.text)
+                self.assertNotIn('替代请示', page.text)
+                self.assertNotIn('本机页面，未核身份', page.text)
+
+    def test_question_and_consequences_precede_acceptance_reference(self):
+        self.accept(self.submit(self.dispatch()), 'passed')
+        case = 'choose-direction'
+        question = 'Should we focus on <readers> next?'
+        choices = [{'choice': 'approve', 'consequence': 'Start interviews with <readers>.', 'proceeds': True},
+                   {'choice': 'reject', 'consequence': 'Keep the current audience.', 'proceeds': False},
+                   {'choice': 'return', 'consequence': 'Compare the two directions.', 'proceeds': False}]
+        reason = 'Readers have asked for longer reports.'
+        payload = dict(approval_payload(case, 'direction'), question=question, options=choices, reason=reason)
+        self.add('approval_requested', self.freeze(case), 'Coordinator', payload)
+        self.login()
+        for route in ('/inbox', '/tasks/report'):
+            for lang, reference in (('zh', '参考'), ('en', 'reference')):
+                with self.subTest(route=route, lang=lang), patch.object(self.server, 'lang', lang):
+                    status, _, body = self.http('GET', route)
+                    self.assertEqual(status, 200)
+                    self.assertNotIn(b'<readers>', body)
+                    page = PageText(body.decode())
+                    card = next(n for n in page.root.nodes()
+                                if n.tag == 'article' and question in n.text and 'Checked revision 1' in n.text)
+                    self.assertTrue(any(n.tag in ('h1', 'h2', 'h3', 'h4') and question == n.text
+                                        for n in card.nodes()))
+                    self.assertTrue(card.text.startswith(question))
+                    section = next(n for n in page.root.nodes() if n.tag == 'section')
+                    self.assertTrue(section.text.startswith(question))
+                    self.assertEqual(page.text.count(question), 1)
+                    self.assertIn(reason, card.text)
+                    point = card.text.index(question)
+                    labels = ('批准', '拒绝', '退回') if lang == 'zh' else ('Approve', 'Reject', 'Return')
+                    for option, label in zip(choices, labels):
+                        name = card.text.index(label, point)
+                        later = card.text.index(option['consequence'])
+                        effects = (('下一岗不能接着办', '下一岗可接着办') if lang == 'zh'
+                                   else ('Next role cannot proceed', 'Next role can proceed'))
+                        self.assertIn(option['consequence'] + ' · ' + effects[option['proceeds']], card.text)
+                        self.assertGreater(later, name)
+                        point = later
+                    self.assertGreater(card.text.index(reference), point)
+                    self.assertGreater(card.text.index('Checked revision 1'), point)
+                    self.assertFalse(any(n.tag == 'button' for n in card.nodes()))
+
+    def test_request_uses_its_own_acceptance_reference_across_revisions(self):
+        dispatch = self.dispatch()
+        first = self.accept(self.submit(dispatch), 'returned')
+        self.accept(self.submit(first['event_id'], '2'), 'passed')
+        cases = (('direction-first', first['event_id'], '1'), ('direction-latest', dispatch, '2'))
+        for case, parent, _ in cases:
+            frozen = self.add('context_frozen', parent, 'Coordinator', snapshot(case))
+            self.add('approval_requested', frozen['event_id'], 'Coordinator', approval_payload(case, 'direction'))
+        self.login()
+        for route in ('/inbox', '/tasks/report'):
+            status, _, body = self.http('GET', route)
+            self.assertEqual(status, 200)
+            page = PageText(body.decode())
+            for case, _, revision in cases:
+                with self.subTest(route=route, case=case):
+                    card = next(n for n in page.root.nodes() if n.tag == 'article' and case in n.text)
+                    self.assertIn('验收理由（参考） Checked revision ' + revision, card.text)
+                    self.assertEqual(card.text.count('Checked revision'), 1)
 
     def test_watch_card_selects_one_unchanged_record(self):
         record = dict(check_id='morning', check_time='2026-11-17T09:00:00+08:00',
@@ -696,7 +888,7 @@ class BoardServerTests(ProjectCase):
 
     def test_moved_changed_and_deleted_original_are_isolated_to_the_item(self):
         delivery = self.submit(self.dispatch())
-        self.request_review('check-index', task='index')
+        self.request_review('index-direction', task='index')
         url = '/artifacts/' + board.artifact_id(delivery['event_id'], 'report')
         path = self.project / 'originals/report-1.txt'
         moved = path.with_name('relocated.txt')
@@ -757,7 +949,7 @@ class BoardServerTests(ProjectCase):
         local = self.submit(dispatch)
         roots = {'archive': self.reference}
         other = self.submit(dispatch, '2', root_id='archive', roots=roots)
-        self.request_review('check-index', task='index')
+        self.request_review('index-direction', task='index')
         local_url = '/artifacts/' + board.artifact_id(local['event_id'], 'report')
         other_url = '/artifacts/' + board.artifact_id(other['event_id'], 'report')
         self.login()
@@ -771,7 +963,14 @@ class BoardServerTests(ProjectCase):
                                   ('removed', RemovedRoot(reference=self.reference))]:
             with self.subTest(registry=label):
                 offline = PageText(board.render(self.project, 'zh', TODAY, roots=registered)).section('active').text
-                self.assertIn('原件缺失', offline)
+                if label == 'absent':
+                    self.assertIn('原件根没登记', offline)
+                    self.assertNotIn('原件缺失', offline)
+                    english = PageText(board.render(self.project, 'en', TODAY, roots=registered)).text
+                    self.assertIn('Original root not registered', english)
+                    self.assertNotIn('Original missing', english)
+                else:
+                    self.assertIn('原件缺失', offline)
                 self.assertIn('指纹吻合', offline)
                 self.assertIn('index', offline)
                 shown = events.show_task(self.project, TASK, registered)
@@ -788,7 +987,7 @@ class BoardServerTests(ProjectCase):
 
     def test_damaged_stream_keeps_trusted_original_but_blocks_decisions(self):
         delivery = self.submit(self.dispatch())
-        request = self.request_review('choose-format')
+        request = self.request_review('choose-direction')
         folder = self.project / 'fleet/events/tasks' / events.task_key(TASK)
         tail = folder / (request + '.json')
         tail.write_bytes(b'{')
@@ -799,7 +998,7 @@ class BoardServerTests(ProjectCase):
         url = '/artifacts/' + board.artifact_id(delivery['event_id'], 'report')
         self.assertEqual(self.http('GET', url)[::2], (200, b'Report revision 1'))
         self.assertNotIn(self.decision_path(request).encode(), self.http('GET', '/inbox')[2])
-        self.assertEqual(self.decision(request, base_rev=request)[0], 409)
+        self.assertEqual(self.decision(request, base_rev=request)[0], 403)
         self.assertEqual(events.read_task(self.project, TASK), before)
         self.assertEqual(tail.read_bytes(), b'{')
 

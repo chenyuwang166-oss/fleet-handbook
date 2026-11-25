@@ -56,10 +56,44 @@ def delivery_payload():
 
 def approval_payload(case, action_class, authorized_role='human'):
     return {'case_id': case, 'request_id': case, 'subject_ref': 'brief.md',
-            'action_class': action_class, 'options': ['approve', 'reject', 'return'],
-            'recommendation': 'approve', 'reason': 'Ready for a decision',
+            'action_class': action_class, 'question': 'Should the project adopt the proposed plan?',
+            'options': [{'choice': 'approve', 'consequence': 'Adopt the proposed plan.', 'proceeds': True},
+                        {'choice': 'reject', 'consequence': 'Keep the current plan.', 'proceeds': False},
+                        {'choice': 'return', 'consequence': 'Ask the author for another proposal.', 'proceeds': False}],
+            'recommendation': 'approve', 'reason': 'The proposal covers the new scope',
             'authorized_role': authorized_role, 'policy_ref': 'policy.md',
             'due_at': '2026-01-02T09:00:00+00:00', 'default_action': 'hold'}
+
+
+def execution_payload(choice='approve'):
+    quotes = {'approve': 'Use the proposed plan.', 'reject': 'Keep the current plan.',
+              'return': 'Revise the proposal.'}
+    return {'outcome': 'Consultation recorded', 'execution_ref': 'result.md',
+            'confirmation': {'choice': choice, 'human_quote': quotes.get(choice, choice),
+                             'session_ref': 'session-1', 'confirmed_at': '2026-01-02T11:15:00+08:00'}}
+
+
+def write_recorded_approval(project, task, kind, parent, actor, payload, **metadata):
+    """Write a historical request or response using its original business key."""
+    state = events.read_task(project, task)
+    key = state['task_key']
+    record = dict(schema_version=1, type=kind, task_id=task, stream_id=key, base_rev=state['head'],
+                  responds_to=parent, actor_role=actor, payload=payload, occurred_at=OBSERVED,
+                  recorded_at=OBSERVED, **metadata)
+    fields = {'approval_requested': ('request_id', 'case_id', 'action_class', 'options',
+                                    'recommendation', 'reason', 'authorized_role', 'default_action'),
+              'approval_decided': ('choice', 'reason', 'case_id'),
+              'execution_receipted': ('outcome',)}[kind]
+    identity = {field: payload[field] for field in fields}
+    if kind == 'approval_requested' and any(isinstance(option, dict) for option in payload['options']):
+        identity['question'] = payload['question']
+    identity.update(schema_version=1, type=kind, task_id=task, responds_to=parent)
+    record['event_id'] = canonical_hash(identity)
+    record['record_hash'] = canonical_hash(record)
+    slot = project / 'fleet/events/tasks' / key / (state['head'] + '.json')
+    with slot.open('xb') as handle:
+        handle.write(json.dumps(record).encode('utf-8'))
+    return record
 
 
 def concurrent_append(args, barrier, results):
@@ -183,9 +217,13 @@ class FleetEventTests(unittest.TestCase):
         accepted = self.append('acceptance_decided', received, 'Editor', decision, task)['receipt']
         return accepted['event_id'], dict(handoff_id=events.handoff_id(accepted), receiver_role='Archive')
 
-    def request_approval(self, name, task=TASK, category='internal_review_only', default='hold'):
+    def request_approval(self, name, task=TASK, category='direction', default='hold'):
         payload = dict(approval_payload(name, category), default_action=default, due_at='2000-01-01T00:00:00Z')
         return self.created('approval_requested', self.freeze(name, task), 'Coordinator', payload, task)
+
+    def record_fixture(self, kind, parent, actor, payload, task=TASK, **metadata):
+        record = write_recorded_approval(self.project, task, kind, parent, actor, payload, **metadata)
+        return record['event_id']
 
     def cli(self, *args):
         return subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), *map(str, args)],
@@ -495,7 +533,7 @@ class FleetEventTests(unittest.TestCase):
 
     def test_claim_waits_for_every_approval_across_processes(self):
         acceptance, claim = self.accepted_handoff()
-        requests = {name: self.request_approval(name) for name in ('check-format', 'check-content')}
+        requests = {name: self.request_approval(name) for name in ('choose-scope', 'choose-audience')}
         command = ('claim', '--project', self.project, '--task-id', TASK, '--actor-role', 'Archive',
                    '--responds-to', acceptance, '--payload', json.dumps(claim), '--base-rev')
         for name, request in requests.items():
@@ -507,22 +545,25 @@ class FleetEventTests(unittest.TestCase):
             denied = self.cli_json(*command, head, code=2)
             self.assertIn(name + ' (pending)', denied['error'])
             self.assertEqual(self.records('handoff_claimed'), [])
-            self.created('approval_decided', request, 'human',
-                         dict(choice='approve', case_id=name, reason='Checked'), actor_source='local_page')
+            receipt = self.cli_json('execution-receipt', '--project', self.project, '--task-id', TASK,
+                                    '--actor-role', 'Coordinator', '--responds-to', request,
+                                    '--base-rev', head, '--payload', json.dumps(execution_payload()))
+            self.assertEqual(receipt['status'], 'created')
+            self.assertEqual(receipt['receipt']['actor_source'], 'execution_session')
+            self.assertEqual(receipt['receipt']['identity_status'], 'unverified')
         head = events.read_task(self.project, TASK)['head']
         first = self.cli_json(*command, head)
         self.assertEqual(first['status'], 'created')
-        request = self.request_approval('later-review')
-        blocked_retry = self.cli_json(*command, head, code=3)
-        self.assertIn('later-review (pending)', blocked_retry['error'])
-        with self.assertRaisesRegex(ValueError, 'later-review'):
-            self.append('handoff_claimed', acceptance, 'Archive', claim)
-        with self.assertRaisesRegex(ValueError, 'later-review'):
+        request = self.request_approval('next-direction')
+        replay = self.cli_json(*command, head)
+        self.assertEqual((replay['status'], replay['receipt']), ('duplicate', first['receipt']))
+        self.assertEqual(self.append('handoff_claimed', acceptance, 'Archive', claim)['receipt'], first['receipt'])
+        with self.assertRaisesRegex(ValueError, 'next-direction'):
             self.append('handoff_claimed', acceptance, 'Reviewer', dict(claim, receiver_role='Reviewer'))
         history = self.cli_json('show', '--project', self.project, '--task-id', TASK)['events']
         self.assertIn(first['receipt'], history)
-        self.created('approval_decided', request, 'human', dict(
-            choice='approve', case_id='later-review', reason='Checked'), actor_source='local_page')
+        self.record_fixture('approval_decided', request, 'human', dict(
+            choice='approve', case_id='next-direction', reason='Adopt this direction'))
         retry = self.cli_json(*command, head)
         self.assertEqual(retry['status'], 'duplicate')
         self.assertEqual(retry['receipt'], first['receipt'])
@@ -532,11 +573,11 @@ class FleetEventTests(unittest.TestCase):
         for outcome in ('reject', 'return', 'hold', 'escalate'):
             with self.subTest(outcome=outcome):
                 acceptance, claim = self.accepted_handoff(outcome)
-                name = 'check-report'
+                name = 'choose-plan'
                 request = self.request_approval(name, outcome, default=outcome if outcome == 'escalate' else 'hold')
                 if outcome in ('reject', 'return'):
-                    self.created('approval_decided', request, 'human', dict(
-                        choice=outcome, case_id=name, reason='Needs revision'), outcome, actor_source='local_page')
+                    self.record_fixture('approval_decided', request, 'human', dict(
+                        choice=outcome, case_id=name, reason='Needs revision'), outcome)
                 else:
                     self.created('default_applied', request, 'Coordinator', {'action': outcome}, outcome)
                 with self.assertRaises(ValueError) as error:
@@ -546,26 +587,235 @@ class FleetEventTests(unittest.TestCase):
                 self.assertEqual(shown[0]['approval_blockers'], [dict(request_id=name, status=outcome)])
                 self.assertEqual(self.records('handoff_claimed', outcome), [])
 
-    def test_execution_receipt_cannot_release_claim_or_block_another_task(self):
+    def test_execution_receipt_without_human_confirmation_cannot_release_claim_or_block_another_task(self):
         acceptance, claim = self.accepted_handoff()
         request = self.request_approval('send-report', category='external_send')
         self.created('execution_receipted', request, 'Coordinator', dict(
             execution_ref='result.md', outcome='Completed'), actor_source='execution_session')
-        with self.assertRaisesRegex(ValueError, 'send-report'):
+        with self.assertRaisesRegex(ValueError, 'send-report') as blocked:
             self.append('handoff_claimed', acceptance, 'Archive', claim)
+        fields = execution_payload()['confirmation'].keys()
+        for name in fields:
+            self.assertIn(name, str(blocked.exception))
+        blocker, = events.show_task(self.project, TASK)['handoffs'][0]['approval_blockers']
+        self.assertEqual(blocker['status'], 'incomplete')
+        self.assertCountEqual(blocker['missing'], fields)
         other = 'summary'
         acceptance, claim = self.accepted_handoff(other)
         self.created('handoff_claimed', acceptance, 'Archive', claim, other)
 
+    def test_each_missing_confirmation_field_blocks_until_one_receipt_has_all_four(self):
+        cases = [('choice', 'direction'), ('human_quote', 'external_commitment'),
+                 ('session_ref', 'spend'), ('confirmed_at', 'delete')]
+        for missing, category in cases:
+            with self.subTest(missing=missing, category=category):
+                acceptance, claim = self.accepted_handoff(missing)
+                request = self.request_approval('choose-scope', missing, category)
+                complete = execution_payload()
+                partial = complete['confirmation'].copy()
+                del partial[missing]
+                args = ('execution_receipted', request, 'Coordinator')
+                source = {'task': missing, 'actor_source': 'execution_session'}
+                first = self.append(*args, dict(complete, confirmation=partial), **source)
+                self.assertEqual(first['status'], 'created')
+                with self.assertRaisesRegex(ValueError, missing):
+                    self.append('handoff_claimed', acceptance, 'Archive', claim, missing)
+                blocker, = events.show_task(self.project, missing)['handoffs'][0]['approval_blockers']
+                self.assertEqual(blocker, dict(request_id='choose-scope', status='incomplete', missing=[missing]))
+
+                # The missing field must belong to the same confirmation as the other three.
+                only_missing = {missing: complete['confirmation'][missing]}
+                self.created(*args, dict(complete, confirmation=only_missing), **source)
+                with self.assertRaises(ValueError):
+                    self.append('handoff_claimed', acceptance, 'Archive', claim, missing)
+                final = self.append(*args, complete, **source)
+                self.assertEqual(final['status'], 'created')
+                self.assertNotEqual(first['receipt']['event_id'], final['receipt']['event_id'])
+                self.created('handoff_claimed', acceptance, 'Archive', claim, missing)
+                retry = self.append(*args, dict(complete, confirmation=partial), **source)
+                self.assertEqual((retry['status'], retry['receipt']), ('duplicate', first['receipt']))
+                retry = self.append(*args, complete, **source)
+                self.assertEqual((retry['status'], retry['receipt']), ('duplicate', final['receipt']))
+                self.assertEqual(len(self.records('execution_receipted', missing)), 3)
+
+    def test_any_offered_option_can_explicitly_release_the_handoff(self):
+        for choice in ('扩大目标', '维持原目标', 'reject', '批准', 'Approve'):
+            with self.subTest(choice=choice):
+                acceptance, claim = self.accepted_handoff(choice)
+                payload = approval_payload('plan', 'direction')
+                payload['options'][0]['choice'] = payload['recommendation'] = choice
+                payload['options'] = [payload['options'][0], payload['options'][2]]
+                request = self.created('approval_requested', self.freeze('plan', choice),
+                                       'Coordinator', payload, choice)
+                args = ('execution_receipted', request, 'Coordinator', execution_payload(choice), choice)
+                result = self.append(*args, actor_source='execution_session')
+                self.assertEqual(result['status'], 'created')
+                retry = self.append(*args, actor_source='execution_session')
+                self.assertEqual((retry['status'], retry['receipt']), ('duplicate', result['receipt']))
+                with self.assertRaises(ValueError):
+                    self.append('execution_receipted', request, 'Coordinator', execution_payload('return'), choice,
+                                actor_source='execution_session')
+                self.created('handoff_claimed', acceptance, 'Archive', claim, choice)
+
+    def test_only_an_explicit_replacement_can_change_a_confirmed_handoff(self):
+        acceptance, claim = self.accepted_handoff()
+        payload = approval_payload('original', 'direction')
+        payload['options'][0].update(proceeds=False, consequence='Wait for the scope review.')
+        original = self.created('approval_requested', self.freeze('original'), 'Coordinator', payload)
+        args = ('execution_receipted', original, 'Coordinator', execution_payload())
+        first = self.append(*args, actor_source='execution_session')
+        self.assertEqual(first['status'], 'created')
+        blocker, = events.handoff_approval_blockers(events.read_task(self.project, TASK)['events'])
+        self.assertEqual(blocker, dict(request_id='original', status='does_not_proceed',
+                                       choice='approve', consequence='Wait for the scope review.'))
+        with self.assertRaises(ValueError):
+            self.append('execution_receipted', original, 'Coordinator', execution_payload('return'),
+                        actor_source='execution_session')
+        other = self.request_approval('independent')
+        self.freeze('replacement')
+        replacement_payload = approval_payload('replacement', 'direction')
+        with self.assertRaises(ValueError):
+            self.append('approval_requested', other, 'Coordinator', replacement_payload)
+        for invalid in (dict(replacement_payload, subject_ref='other.md'),
+                        dict(replacement_payload, action_class='spend')):
+            with self.subTest(substitution=invalid['subject_ref'], kind=invalid['action_class']):
+                with self.assertRaises(ValueError):
+                    self.append('approval_requested', original, 'Coordinator', invalid)
+        new = self.created('approval_requested', original, 'Coordinator', replacement_payload)
+        with self.assertRaisesRegex(ValueError, 'replacement'):
+            self.append('handoff_claimed', acceptance, 'Archive', claim)
+        self.freeze('another-replacement')
+        with self.assertRaises(ValueError):
+            self.append('approval_requested', original, 'Coordinator',
+                        approval_payload('another-replacement', 'direction'))
+        self.created('execution_receipted', new, 'Coordinator', execution_payload(), actor_source='execution_session')
+        with self.assertRaisesRegex(ValueError, 'independent'):
+            self.append('handoff_claimed', acceptance, 'Archive', claim)
+        self.created('execution_receipted', other, 'Coordinator', execution_payload(), actor_source='execution_session')
+        self.created('handoff_claimed', acceptance, 'Archive', claim)
+        self.assertEqual(self.append(*args, actor_source='execution_session')['receipt'], first['receipt'])
+
+    def test_undeclared_legacy_options_remain_readable_and_can_be_reissued(self):
+        acceptance, claim = self.accepted_handoff()
+        case = 'old-plan'
+        frozen = self.freeze(case)
+        payload = approval_payload(case, 'direction')
+        for option in payload['options']:
+            del option['proceeds']
+        old = write_recorded_approval(self.project, TASK, 'approval_requested', frozen, 'Coordinator', payload)
+        replay = self.append('approval_requested', frozen, 'Coordinator', payload)
+        self.assertEqual((replay['status'], replay['receipt']), ('duplicate', old))
+        self.freeze('updated-plan')
+        new = self.created('approval_requested', old['event_id'], 'Coordinator',
+                           approval_payload('updated-plan', 'direction'))
+        self.created('execution_receipted', new, 'Coordinator', execution_payload(), actor_source='execution_session')
+        self.created('handoff_claimed', acceptance, 'Archive', claim)
+        self.assertEqual(self.records('approval_requested')[0], old)
+
+    def test_confirmed_refusals_and_defaults_cannot_be_overridden_by_an_execution_receipt(self):
+        for choice in ('reject', 'return', 'hold', 'escalate'):
+            with self.subTest(choice=choice):
+                acceptance, claim = self.accepted_handoff(choice)
+                request = self.request_approval('choose-plan', choice,
+                                                default=choice if choice in ('hold', 'escalate') else 'hold')
+                if choice in ('hold', 'escalate'):
+                    self.created('execution_receipted', request, 'Coordinator', dict(
+                        execution_ref='result.md', outcome='Waiting for the session reference',
+                        confirmation={'choice': 'approve'}), choice, actor_source='execution_session')
+                    self.created('default_applied', request, 'Coordinator', {'action': choice}, choice)
+                    self.freeze('replacement', choice)
+                    with self.assertRaises(ValueError):
+                        self.append('approval_requested', request, 'Coordinator',
+                                    approval_payload('replacement', 'direction'), task=choice)
+                else:
+                    self.created('execution_receipted', request, 'Coordinator', execution_payload(choice),
+                                 choice, actor_source='execution_session')
+                with self.assertRaises(ValueError):
+                    self.append('execution_receipted', request, 'Coordinator', execution_payload(),
+                                choice, actor_source='execution_session')
+                blocker, = events.show_task(self.project, choice)['handoffs'][0]['approval_blockers']
+                if choice in ('hold', 'escalate'):
+                    self.assertEqual(blocker, dict(request_id='choose-plan', status=choice))
+                else:
+                    chosen = next(o for o in approval_payload('choose-plan', 'direction')['options']
+                                  if o['choice'] == choice)
+                    self.assertEqual(blocker, dict(request_id='choose-plan', status='does_not_proceed',
+                                                   choice=choice, consequence=chosen['consequence']))
+                with self.assertRaisesRegex(ValueError, choice):
+                    self.append('handoff_claimed', acceptance, 'Archive', claim, choice)
+
+    def test_confirmation_checks_the_offered_choice_time_and_source(self):
+        acceptance, claim = self.accepted_handoff()
+        proposed = approval_payload('plan', 'direction')
+        proposed['options'] = [{'choice': 'compare', 'consequence': 'Compare the alternatives.', 'proceeds': False}]
+        proposed['recommendation'] = 'compare'
+        request = self.created('approval_requested', self.freeze('plan'), 'Coordinator', proposed)
+        receipt = execution_payload('compare')
+        args = ('execution_receipted', request, 'Coordinator')
+        for change in ({'choice': 'approve'}, {'confirmed_at': '2026-01-02T11:15:00'},
+                       {'confirmed_at': '2026-02-30T09:00:00Z'}, {'human_quote': ['yes']}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.append(*args, dict(receipt, confirmation=dict(receipt['confirmation'], **change)),
+                            actor_source='execution_session')
+        for source, identity in (('local_page', 'unverified'), ('cli', 'unverified'),
+                                 ('execution_session', 'verified')):
+            with self.subTest(source=source, identity=identity), self.assertRaises(ValueError):
+                self.append(*args, receipt, actor_source=source, identity_status=identity)
+        self.assertEqual(self.records('execution_receipted'), [])
+        self.created(*args, receipt, actor_source='execution_session')
+        with self.assertRaisesRegex(ValueError, 'plan'):
+            self.append('handoff_claimed', acceptance, 'Archive', claim)
+
+    def test_legacy_push_and_its_original_receipt_can_be_completed_without_rewriting_history(self):
+        acceptance, claim = self.accepted_handoff()
+        frozen = self.freeze('push')
+        payload = dict(approval_payload('push', 'push'), options=['approve', 'reject'])
+        del payload['question']
+        request = self.record_fixture('approval_requested', frozen, 'Coordinator', payload)
+        outcome = dict(execution_ref='result.md', outcome='Consultation recorded')
+        original = write_recorded_approval(self.project, TASK, 'execution_receipted', request, 'Coordinator',
+                                           outcome, actor_source='execution_session', identity_status='unverified')
+        with self.assertRaisesRegex(ValueError, 'push'):
+            self.append('handoff_claimed', acceptance, 'Archive', claim)
+        args = ('execution_receipted', request, 'Coordinator')
+        legacy = self.append(*args, execution_payload(), actor_source='execution_session')
+        self.assertEqual(legacy['status'], 'created')
+        with self.assertRaisesRegex(ValueError, 'push'):
+            self.append('handoff_claimed', acceptance, 'Archive', claim)
+        self.freeze('renew-push')
+        replacement = self.created('approval_requested', request, 'Coordinator',
+                                   approval_payload('renew-push', 'external_commitment'))
+        complete = self.append('execution_receipted', replacement, 'Coordinator', execution_payload(),
+                               actor_source='execution_session')
+        self.assertEqual(complete['status'], 'created')
+        self.created('handoff_claimed', acceptance, 'Archive', claim)
+        replay = self.cli_json('execution-receipt', '--project', self.project, '--task-id', TASK,
+                               '--responds-to', request, '--base-rev', original['base_rev'],
+                               '--actor-role', 'Coordinator', '--payload', json.dumps(outcome))
+        self.assertEqual((replay['status'], replay['receipt']), ('duplicate', original))
+        self.assertEqual(self.records('execution_receipted'), [original, legacy['receipt'], complete['receipt']])
+
+    def test_replaying_an_unbound_extension_on_an_old_receipt_cannot_create_an_approval(self):
+        acceptance, claim = self.accepted_handoff()
+        request = self.request_approval('choose-direction')
+        payload = execution_payload()
+        old = write_recorded_approval(self.project, TASK, 'execution_receipted', request, 'Coordinator', payload,
+                                      actor_source='execution_session', identity_status='unverified')
+        retry = self.append('execution_receipted', request, 'Coordinator', payload, actor_source='execution_session')
+        self.assertEqual((retry['status'], retry['receipt']), ('duplicate', old))
+        self.assertEqual(self.records('execution_receipted'), [old])
+        with self.assertRaisesRegex(ValueError, 'choose-direction'):
+            self.append('handoff_claimed', acceptance, 'Archive', claim)
+
     def test_request_winning_a_claim_race_blocks_retry(self):
         acceptance, claim = self.accepted_handoff()
-        case = 'check-summary'
+        case = 'choose-plan'
         head = self.freeze(case)
         write_slot = events._write_slot
 
         def request_wins(directory, record):
             if record['type'] == 'handoff_claimed':
-                self.created('approval_requested', head, 'Coordinator', approval_payload(case, 'internal_review_only'))
+                self.created('approval_requested', head, 'Coordinator', approval_payload(case, 'direction'))
             return write_slot(directory, record)
 
         with patch.object(events, '_write_slot', request_wins):
@@ -603,7 +853,7 @@ class FleetEventTests(unittest.TestCase):
         self.assertEqual(len(self.records('handoff_claimed')), 1)
         self.assertEqual(len(self.records('followup_completed')), 1)
 
-    def test_an_old_external_assignment_cannot_be_claimed_or_completed(self):
+    def test_an_old_external_claim_can_be_retrieved_without_authorizing_completion(self):
         _, _, receipt, decision = self.pending_acceptance('passed')
         # Simulate the records a client could commit before the internal list was fixed.
         with patch.object(events, 'INTERNAL_ACTIONS', events.INTERNAL_ACTIONS | {'publish'}):
@@ -611,8 +861,8 @@ class FleetEventTests(unittest.TestCase):
                                    dict(decision, action='publish'))['receipt']
             claim = {'receiver_role': 'Archive', 'handoff_id': events.handoff_id(accepted)}
             claimed = self.created('handoff_claimed', accepted['event_id'], 'Archive', claim)
-        with self.assertRaises(ValueError):
-            self.append('handoff_claimed', accepted['event_id'], 'Archive', claim)
+        retry = self.append('handoff_claimed', accepted['event_id'], 'Archive', claim)
+        self.assertEqual((retry['status'], retry['receipt']['event_id']), ('duplicate', claimed))
         with self.assertRaises(ValueError):
             self.append('followup_completed', claimed, 'Archive', {'result_ref': 'result.md'})
         self.assertEqual(self.records('followup_completed'), [])
@@ -778,7 +1028,7 @@ class FleetEventTests(unittest.TestCase):
                 self.created('acceptance_decided', received, 'Editor', self.acceptance(trusted, 'passed'), task)
 
     def test_external_requests_only_take_execution_session_receipts(self):
-        categories = ('external_send', 'spend', 'delete', 'push', 'send_email')
+        categories = ('external_commitment', 'external_send', 'spend', 'delete', 'push', 'send_email')
         for kind in categories:
             with self.subTest(kind=kind):
                 frozen = self.freeze(kind)
@@ -801,24 +1051,105 @@ class FleetEventTests(unittest.TestCase):
         self.assertEqual(self.records('approval_decided'), [])
         self.assertEqual(len(self.records('execution_receipted')), len(categories))
 
-    def test_internal_approval_checks_role_source_and_pending_state(self):
-        for authorized in ('Reviewer', 'human'):
-            frozen = self.freeze(authorized)
-            request = self.created('approval_requested', frozen, 'Coordinator',
-                                   approval_payload(authorized, 'internal_review_only', authorized))
-            answer = {'case_id': authorized, 'choice': 'approve', 'reason': 'Reviewed the brief'}
-            if authorized == 'Reviewer':
+    def test_only_human_reserved_requests_can_be_filed_and_none_take_board_decisions(self):
+        frozen = self.freeze('scope')
+        for kind, role in [('internal_review_only', 'human'), ('research', 'human'), ('', 'human'),
+                           ('direction', 'Reviewer')]:
+            with self.subTest(kind=kind, role=role), self.assertRaises(ValueError):
+                self.append('approval_requested', frozen, 'Coordinator', approval_payload('scope', kind, role))
+        request = self.created('approval_requested', frozen, 'Coordinator', approval_payload('scope', 'direction'))
+        answer = dict(case_id='scope', choice='approve', reason='Adopt this scope')
+        for source in ('local_page', 'cli', 'execution_session'):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                self.append('approval_decided', request, 'human', answer, actor_source=source)
+        self.assertEqual(self.records('approval_decided'), [])
+
+    def test_request_needs_its_own_question_reason_and_distinct_explained_choices(self):
+        frozen = self.freeze('scope')
+        request = approval_payload('scope', 'direction')
+        bad_fields = [
+            {'question': None}, {'question': '  '}, {'question': 'An update'},
+            {'question': '??'}, {'question': '……？'}, {'question': 'First? Second?'},
+            {'question': 'Which scope\nshould we adopt?'},
+            {'options': []}, {'options': ['approve', 'return']},
+            {'options': [{'choice': '', 'consequence': 'Keep the plan.', 'proceeds': False}]},
+            {'options': [{'choice': 'approve', 'proceeds': True}]},
+            {'options': [{'choice': 'approve', 'consequence': ' ', 'proceeds': True}]},
+            {'options': request['options'] * 2},
+            {'options': [request['options'][0], dict(request['options'][0], choice=' approve ')]},
+            {'recommendation': 'missing'}, {'recommendation': {}}, {'reason': ' '},
+        ]
+        for fields in bad_fields:
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                self.append('approval_requested', frozen, 'Coordinator', dict(request, **fields))
+        valid, second = request['options'][:2]
+        undeclared = {key: value for key, value in second.items() if key != 'proceeds'}
+        for bad in [undeclared] + [dict(second, proceeds=value) for value in (None, 0, 1, 'false', 'true')]:
+            with self.subTest(option=bad), self.assertRaisesRegex(ValueError, 'proceeds'):
+                self.append('approval_requested', frozen, 'Coordinator', dict(request, options=[valid, bad]))
+        with self.assertRaises(ValueError):
+            self.append('approval_requested', frozen, 'Coordinator', {k: v for k, v in request.items()
+                                                                       if k != 'question'})
+        request['question'] = '项目是否采用拟议方向？'
+        first = self.append('approval_requested', frozen, 'Coordinator', request)
+        self.assertEqual(first['status'], 'created')
+        retry = self.append('approval_requested', frozen, 'Coordinator', request)
+        self.assertEqual((retry['status'], retry['receipt']), ('duplicate', first['receipt']))
+        for fields in ({'recommendation': []}, {'action_class': []}, {'options': [{}]}):
+            with self.subTest(stale=fields), self.assertRaises(ValueError):
+                events.append_event(self.project, TASK, 'approval_requested', frozen, frozen,
+                                    'Coordinator', dict(request, **fields))
+        for changed in ({'question': 'Should the project change its scope?'},
+                        {'options': [dict(request['options'][0], proceeds=False), *request['options'][1:]]},
+                        {'options': [dict(request['options'][0], consequence='End the current plan.'),
+                                     *request['options'][1:]]}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                self.append('approval_requested', frozen, 'Coordinator', dict(request, **changed))
+        self.assertEqual(len(self.records('approval_requested')), 1)
+
+    def test_old_routine_and_nonhuman_requests_are_read_only_and_do_not_block_handoff(self):
+        acceptance, claim = self.accepted_handoff()
+        for kind, role in (('internal_review_only', 'human'), ('external_send', 'Reviewer')):
+            frozen = self.freeze(kind)
+            old = dict(approval_payload(kind, kind, role), options=['approve', 'reject', 'return'])
+            if role == 'human':
+                del old['question']
+            record = write_recorded_approval(self.project, TASK, 'approval_requested', frozen, 'Coordinator', old)
+            request = record['event_id']
+            retry = self.cli_json('request', '--project', self.project, '--task-id', TASK, '--base-rev', frozen,
+                                  '--responds-to', frozen, '--actor-role', 'Coordinator', '--payload', json.dumps(old))
+            self.assertEqual((retry['status'], retry['receipt']), ('duplicate', record))
+            with self.assertRaises(ValueError):
+                self.append('approval_requested', frozen, 'Coordinator', dict(old, request_id='another-request'))
+            with self.assertRaises(ValueError):
+                self.append('approval_decided', request, 'human', dict(
+                    case_id=kind, choice='approve', reason='Reviewed the brief'), actor_source='local_page')
+            if role == 'human':
+                answer = dict(case_id=kind, choice='approve', reason='Reviewed the brief')
+                decided = write_recorded_approval(self.project, TASK, 'approval_decided', request, 'human', answer,
+                                                  actor_source='local_page', identity_status='unverified')
+                replay = self.append('approval_decided', request, 'human', answer, actor_source='local_page')
+                self.assertEqual((replay['status'], replay['receipt']), ('duplicate', decided))
                 with self.assertRaises(ValueError):
-                    self.append('approval_decided', request, 'human', answer, actor_source='local_page')
-                continue
-            with self.assertRaises(ValueError):
-                self.append('approval_decided', request, 'human', answer)
-            decided = self.created('approval_decided', request, 'human', answer, actor_source='local_page')
-            retry = self.append('approval_decided', request, 'human', answer, actor_source='local_page')
-            self.assertEqual((retry['status'], retry['receipt']['event_id']), ('duplicate', decided))
-            with self.assertRaises(ValueError):
-                self.append('approval_decided', request, 'human', dict(answer, choice='reject'),
-                            actor_source='local_page')
+                    self.append('approval_decided', request, 'human', dict(answer, choice='reject'),
+                                actor_source='local_page')
+        self.assertEqual(len(self.records('approval_requested')), 2)
+        self.created('handoff_claimed', acceptance, 'Archive', claim)
+
+    def test_legacy_external_request_key_and_missing_metadata_still_verify(self):
+        acceptance, claim = self.accepted_handoff()
+        frozen = self.freeze('send')
+        old = dict(approval_payload('send', 'external_send'), options=['approve', 'reject'])
+        del old['question']
+        self.record_fixture('approval_requested', frozen, 'Coordinator', old, actor_source='cli')
+        with self.assertRaisesRegex(ValueError, r'send \(pending\)'):
+            self.append('handoff_claimed', acceptance, 'Archive', claim)
+        record = self.records('approval_requested')[0]
+        self.assertNotIn('identity_status', record)
+        slot = self.project / 'fleet/events/tasks' / events.task_key(TASK) / (frozen + '.json')
+        del record['actor_source']
+        slot.write_bytes(json.dumps(record).encode('utf-8'))
+        self.assertIn('record_hash mismatch', events.read_task(self.project, TASK)['error'])
 
     def test_only_predeclared_safe_defaults_apply_after_due_time(self):
         expired = '2000-01-01T00:00:00+00:00'
@@ -828,7 +1159,7 @@ class FleetEventTests(unittest.TestCase):
         for name, due, declared, attempted in cases:
             with self.subTest(case=name):
                 frozen = self.freeze(name)
-                request = approval_payload(name, 'internal_review_only')
+                request = approval_payload(name, 'direction')
                 request.update(due_at=due, default_action=declared)
                 parent = self.created('approval_requested', frozen, 'Coordinator', request)
                 if name == 'due':
@@ -855,7 +1186,7 @@ class FleetEventTests(unittest.TestCase):
         evidence['before']['criteria']['observed_at'] = '2026-01-01T09:00:00.1-02:30'
         frozen = self.created('context_frozen', None, 'Coordinator', evidence,
                               occurred_at='2026-01-02T09:00:00.123456789Z')
-        request = approval_payload('assign', 'internal_review_only')
+        request = approval_payload('assign', 'direction')
         with self.assertRaises(ValueError):
             self.append('approval_requested', frozen, 'Coordinator', dict(request, due_at=invalid))
         parent = self.created('approval_requested', frozen, 'Coordinator',

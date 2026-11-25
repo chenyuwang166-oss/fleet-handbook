@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve one fleet board and its internal review inbox on IPv4 loopback."""
+"""Serve one fleet board and its read-only decision inbox on IPv4 loopback."""
 import argparse
 import base64
 import hashlib
@@ -142,41 +142,6 @@ class BoardServer(ThreadingHTTPServer):
             if matches(cookie, self.session_key):
                 return self.csrf
             return None
-
-    def find_request(self, request_id):
-        by_business_id = []
-        for state in events.list_tasks(self.project):
-            for event in state['events']:
-                if event['type'] != 'approval_requested':
-                    continue
-                if event['event_id'] == request_id:
-                    return state, event
-                if event['payload']['request_id'] == request_id:
-                    by_business_id.append((state, event))
-        if len(by_business_id) != 1:
-            raise RequestError(409 if by_business_id else 404)
-        return by_business_id[0]
-
-    def decide(self, request_id, fields):
-        state, event = self.find_request(request_id)
-        if state['error']:
-            raise RequestError(409)
-        request = event['payload']
-        if request['authorized_role'] != 'human' or request['action_class'] != 'internal_review_only':
-            raise RequestError(403)
-        if fields.get('choice') not in request['options'] or not fields.get('reason', '').strip():
-            raise RequestError(400)
-        answer = dict(choice=fields['choice'], reason=fields['reason'], case_id=request['case_id'])
-        try:
-            result = events.append_event(
-                self.project, state['task_id'], 'approval_decided', event['event_id'],
-                fields['base_rev'], 'human', answer, actor_source='local_page', identity_status='unverified')
-        except ValueError:
-            # Includes a closed request with a different answer.
-            raise RequestError(409, dict(current_rev=state['head'])) from None
-        if result['status'] == 'conflict':
-            raise RequestError(409, result)
-        return result
 
     def original(self, artifact_id):
         missing = dict(message=board.ORIGINAL_MISSING[0 if self.lang == 'zh' else 1])
@@ -356,8 +321,9 @@ class BoardHandler(BaseHTTPRequestHandler):
                 raise RequestError(405)
             if self.one_header('Origin') not in self.server.allowed_origins:
                 raise RequestError(403)
-            if decision and self.current_csrf() is None:
-                raise RequestError(401)
+            # No human-reserved category permits a decision from the local page.
+            if decision:
+                raise RequestError(403 if self.current_csrf() else 401)
             fields, want_json = self.fields()
             csrf = fields.pop('csrf_token', None)
             if self.headers.get_all('X-CSRF-Token'):
@@ -365,38 +331,15 @@ class BoardHandler(BaseHTTPRequestHandler):
                 if not header or (csrf is not None and not matches(header, csrf)):
                     raise RequestError(403)
                 csrf = header
-            if self.path == '/session':
-                if fields.keys() - {'passcode'}:
-                    raise RequestError(400)
-                key, next_csrf = self.server.start_session(fields.get('passcode'), csrf)
-                headers = [('Set-Cookie', '{}={}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}'.format(
-                    self.server.cookie_name, key, SESSION_SECONDS))]
-                if want_json:
-                    self.json_reply(200, dict(csrf_token=next_csrf), headers)
-                else:
-                    self.reply(303, headers=headers + [('Location', '/')])
-                return
-            session_csrf = self.current_csrf()
-            if session_csrf is None:
-                raise RequestError(401)
-            if not matches(csrf, session_csrf):
-                raise RequestError(403)
-            if fields.keys() - {'choice', 'reason', 'base_rev'}:
+            if fields.keys() - {'passcode'}:
                 raise RequestError(400)
-            if not events.HASH_RE.fullmatch(fields.get('base_rev', '')):
-                raise RequestError(400)
-            result = self.server.decide(unquote(decision.group(1), errors='strict'), fields)
-            code = 201 if result['status'] == 'created' else 200
+            key, next_csrf = self.server.start_session(fields.get('passcode'), csrf)
+            headers = [('Set-Cookie', '{}={}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}'.format(
+                self.server.cookie_name, key, SESSION_SECONDS))]
             if want_json:
-                self.json_reply(code, result)
+                self.json_reply(200, dict(csrf_token=next_csrf), headers)
             else:
-                receipt = result['receipt']
-                zh = self.server.lang == 'zh'
-                body = ('<p>{}</p><p>{}</p><p><a href="/tasks/{}">{}</a></p>').format(
-                    escape(board.decision_identity(self.server.lang, receipt['actor_source'], receipt['identity_status'])),
-                    escape(receipt['event_id']), quote(receipt['task_id'], safe=''),
-                    '查看任务单' if zh else 'View task')
-                self.reply(code, self.page('批复回执' if zh else 'Decision receipt', body))
+                self.reply(303, headers=headers + [('Location', '/')])
         except RequestError as exc:
             self.fail(exc.status, exc.details)
         except (UnicodeError, ValueError, RecursionError):

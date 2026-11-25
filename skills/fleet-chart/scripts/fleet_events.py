@@ -17,6 +17,13 @@ ROOT = 'root'
 INTERNAL_ACTIONS = frozenset(('archive', 'revise', 'reassign', 'review', 'prepare', 'hold',
                               'escalate', 'record'))
 HANDOFF_EVENTS = ('acceptance_decided', 'handoff_claimed', 'followup_completed')
+CONFIRMATION_FIELDS = ('choice', 'human_quote', 'session_ref', 'confirmed_at')
+REQUEST_CATEGORIES = {
+    'direction': 'direction', 'external_commitment': 'external_commitment',
+    'spend': 'spend', 'delete': 'delete',
+    'external_send': 'external_commitment', 'send_email': 'external_commitment',
+    'push': 'external_commitment',
+}
 HASH_RE = re.compile(r'[0-9a-f]{64}')
 TIMESTAMP_RE = re.compile(r'([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})'
                           r'(?:\.([0-9]+))?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])')
@@ -147,8 +154,9 @@ def _load_slot(path, key, seen):
         raise ValueError('broken responds_to')
     if not all(valid_timestamp(record[name]) for name in ('occurred_at', 'recorded_at')):
         raise ValueError('events require timezone-aware timestamps')
-    if not all(isinstance(record[name], str) and record[name].strip()
-               for name in ('actor_role', 'actor_source', 'identity_status', 'type')):
+    metadata = ('actor_role', 'type') + tuple(
+        name for name in ('actor_source', 'identity_status') if name in record)
+    if not all(isinstance(record[name], str) and record[name].strip() for name in metadata):
         raise ValueError('invalid event metadata')
     if not isinstance(record['payload'], dict):
         raise ValueError('payload must be an object')
@@ -157,6 +165,9 @@ def _load_slot(path, key, seen):
     if expected_id != record['event_id'] and record['type'] == 'review_recorded':
         # Earlier reviews omitted the provider from their key, even when they recorded it.
         expected_id = _record_event_id(record, legacy_review=True)
+    if expected_id != record['event_id'] and record['type'] == 'execution_receipted':
+        # An extension on an old receipt was never bound as an explicit decision.
+        expected_id = _record_event_id(record, legacy_receipt=True)
     if record['event_id'] in seen or record['event_id'] != expected_id:
         raise ValueError('repeated or incorrect event_id')
     return record
@@ -206,34 +217,45 @@ def list_tasks(project):
     return tasks
 
 
-def _prior_result(state, event_id, base_rev, directory, event_type, responds_to, payload):
+def _prior_result(state, event_id, base_rev, directory, event_type, responds_to, payload,
+                  actor_role, actor_source, identity_status):
     if state['error']:
         raise ValueError('task stream is damaged: ' + state['error'])
     events = state['events']
     for record in events:
-        same_review = event_type == record['type'] == 'review_recorded' and _record_event_id(record) == event_id
-        if record['event_id'] == event_id or same_review:
-            break
-    else:
-        record = None
-    stale = state['head'] != base_rev
-    if record is None and not stale:
+        if record['type'] != event_type:
+            continue
+        matches = record['event_id'] == event_id
+        if event_type == 'review_recorded':
+            # Old review IDs omitted the provider. Compare the provider actually recorded.
+            matches = _record_event_id(record) == event_id
+        elif event_type == 'execution_receipted' and not matches and 'confirmation' in record['payload']:
+            # Retrying old, unbound extension fields must never create a new approval.
+            matches = _record_event_id(record) == event_id
+        if not matches:
+            continue
+        if event_type in HANDOFF_EVENTS and any(payload.get(key) != record['payload'].get(key)
+                                                for key in ('action', 'action_class')):
+            # These optional fields are not part of the ID. A retry cannot substitute an external action.
+            _check_handoff_actions(events, event_type, responds_to, payload)
+        if event_type == 'approval_decided' and (
+                actor_role, actor_source, identity_status) != (
+                record['actor_role'], record.get('actor_source'), record.get('identity_status')):
+            raise ValueError('decision replay must match the recorded actor and source')
+        # A writer can die immediately after link() and before its directory fsync.
+        _sync_directory(directory)
+        return dict(status='duplicate', receipt=record, current_rev=state['head'])
+    if state['head'] == base_rev:
         return None
+    if event_type == 'approval_requested':
+        _check_request_fields(payload)
     if event_type == 'handoff_claimed':
         message = _claim_block_reason(events)
         if message:
-            if stale:
-                return dict(status='conflict', code=409, current_rev=state['head'], error=message)
-            raise ValueError(message)
+            return dict(status='conflict', code=409, current_rev=state['head'], error=message)
     if event_type in HANDOFF_EVENTS:
         _check_handoff_actions(events, event_type, responds_to, payload)
-    if record is None:
-        return dict(status='conflict', code=409, current_rev=state['head'])
-    if record['type'] in HANDOFF_EVENTS:
-        _check_handoff_actions(events, record['type'], record['responds_to'], record['payload'])
-    # A writer can die immediately after link() and before its directory fsync.
-    _sync_directory(directory)
-    return dict(status='duplicate', receipt=record, current_rev=state['head'])
+    return dict(status='conflict', code=409, current_rev=state['head'])
 
 
 def normalize_snapshot(payload):
@@ -317,11 +339,8 @@ def _validate_envelope(event_type, responds_to, base_rev, actor_role, actor_sour
     if not all(isinstance(value, str) and value.strip()
                for value in (actor_role, actor_source, identity_status, event_type)):
         raise ValueError('actor_role, actor_source, identity_status and type must be nonempty')
-    if event_type == 'approval_decided':
-        if (actor_role, actor_source, identity_status) != ('human', 'local_page', 'unverified'):
-            raise ValueError('approval decisions require a local human review session')
-    elif actor_source == 'local_page':
-        raise ValueError('local_page may only record an approval decision')
+    if actor_source == 'local_page' and event_type != 'approval_decided':
+        raise ValueError('local_page cannot write task events')
     if event_type == 'execution_receipted' and actor_source != 'execution_session':
         raise ValueError('an execution-session receipt is required')
     if not isinstance(base_rev, str) or (base_rev != ROOT and not HASH_RE.fullmatch(base_rev)):
@@ -343,8 +362,6 @@ def append_event(project, task_id, event_type, responds_to, base_rev, actor_role
         raise ValueError('occurred_at needs a timestamp ending in Z or ±HH:MM')
     directory = project / 'fleet' / 'events' / 'tasks' / key
     state = _read_stream(directory, task_id)
-    if event_type == 'review_recorded':
-        _text(payload.get('provider'), 'provider')
     reported = event_type == 'delivery_submitted' and _reported_fingerprints(payload)
     try:
         payload = json.loads(canonical_bytes(payload))
@@ -356,9 +373,12 @@ def append_event(project, task_id, event_type, responds_to, base_rev, actor_role
         event_id = event_key(task_id, event_type, responds_to, actor_role, payload)
     except (KeyError, TypeError, IndexError) as exc:
         raise ValueError('invalid payload: ' + str(exc)) from exc
-    prior = _prior_result(state, event_id, base_rev, directory, event_type, responds_to, payload)
+    prior = _prior_result(state, event_id, base_rev, directory, event_type, responds_to, payload,
+                          actor_role, actor_source, identity_status)
     if prior:
         return prior
+    if event_type == 'execution_receipted' and identity_status != 'unverified':
+        raise ValueError('execution-session receipts must record identity_status as unverified')
     if state['events']:
         if not any(e['event_id'] == responds_to for e in state['events']):
             raise ValueError('responds_to must identify a committed event on this task')
@@ -382,7 +402,8 @@ def append_event(project, task_id, event_type, responds_to, base_rev, actor_role
         return dict(status='created', receipt=record, current_rev=event_id)
     # Never rebase after a lost race. Only the caller can reassess a different winner.
     latest = _read_stream(directory, task_id)
-    prior = _prior_result(latest, event_id, base_rev, directory, event_type, responds_to, payload)
+    prior = _prior_result(latest, event_id, base_rev, directory, event_type, responds_to, payload,
+                          actor_role, actor_source, identity_status)
     if prior is None:
         raise ValueError('occupied event slot disappeared')
     return prior
@@ -408,12 +429,12 @@ KEY_FIELDS = {
 }
 
 
-def _record_event_id(record, *, legacy_review=False):
+def _record_event_id(record, *, legacy_review=False, legacy_receipt=False):
     return event_key(record['task_id'], record['type'], record['responds_to'], record['actor_role'],
-                     record['payload'], legacy_review=legacy_review)
+                     record['payload'], legacy_review=legacy_review, legacy_receipt=legacy_receipt)
 
 
-def event_key(task_id, event_type, responds_to, actor_role, payload, *, legacy_review=False):
+def event_key(task_id, event_type, responds_to, actor_role, payload, *, legacy_review=False, legacy_receipt=False):
     key = dict(schema_version=SCHEMA_VERSION, task_id=task_id, type=event_type,
                responds_to=responds_to)
     if event_type == 'delivery_submitted':
@@ -422,6 +443,11 @@ def event_key(task_id, event_type, responds_to, actor_role, payload, *, legacy_r
     elif event_type in KEY_FIELDS:
         for field in KEY_FIELDS[event_type]:
             key[field] = payload[field]
+        # Older requests used option strings and did not key on the question.
+        if event_type == 'approval_requested' and any(isinstance(o, dict) for o in payload['options']):
+            key['question'] = payload['question']
+        if event_type == 'execution_receipted' and 'confirmation' in payload and not legacy_receipt:
+            key['confirmation'] = payload['confirmation']
         if event_type == 'acceptance_decided':
             key['acceptor'] = actor_role
             if key['decision'] == 'returned':
@@ -737,62 +763,167 @@ def _validate_acceptance(events, parent, actor, payload):
         raise ValueError('decision must be passed or returned')
 
 
-def _validate_request(events, payload):
-    if any(e['type'] == 'approval_requested' and e['payload']['request_id'] == payload['request_id']
-           for e in events):
-        raise ValueError('request_id must be unique on this task')
-    _strings(payload['options'], 'options')
+def human_request_category(payload):
+    """Return the human-reserved decision category, including known external action names."""
+    action = payload.get('action_class')
+    if payload.get('authorized_role') == 'human' and isinstance(action, str):
+        return REQUEST_CATEGORIES.get(action)
+    return None
+
+
+def _check_request_fields(payload):
+    if not human_request_category(payload):
+        raise ValueError('requests require a human decision on direction, external_commitment, spend or delete')
+    question = _text(payload.get('question'), 'question').strip()
+    if (len(question.splitlines()) != 1 or not re.fullmatch(r'[^?？]+[?？]', question)
+            or not any(char.isalnum() for char in question)):
+        raise ValueError('question must be a single question ending in ? or ？')
+    options = payload.get('options')
+    if not isinstance(options, list) or not options:
+        raise ValueError('options must be a nonempty list of choices and consequences')
+    choices = set()
+    for option in options:
+        if not isinstance(option, dict):
+            raise ValueError('each option needs a choice and a consequence')
+        choice = _text(option.get('choice'), 'choice').strip()
+        _text(option.get('consequence'), 'consequence')
+        if type(option.get('proceeds')) is not bool:
+            raise ValueError('each option needs a boolean proceeds')
+        if choice in choices:
+            raise ValueError('option choices must be distinct')
+        choices.add(choice)
+    if _text(payload.get('recommendation'), 'recommendation').strip() not in choices:
+        raise ValueError('recommendation must name one of the choices')
     if payload['default_action'] is not None:
         _text(payload['default_action'], 'default_action')
 
 
-def _validate_answer(events, event_type, parent, payload):
+def _validate_default(events, parent, payload):
     request = parent['payload']
-    if request['action_class'] != 'internal_review_only' or request['authorized_role'] != 'human':
-        raise ValueError('only internal reviews assigned to a human can be decided on the board')
-    if _has_reply(events, parent['event_id'], 'approval_decided', 'default_applied', 'execution_receipted'):
+    if human_request_category(request) != 'direction':
+        raise ValueError('only a human direction request can receive a default')
+    answer = request_answers(events).get(parent['event_id'])
+    if answer and answer['status'] != 'incomplete':
         raise ValueError('request is no longer pending')
-    if event_type == 'approval_decided':
-        if payload['choice'] not in ('approve', 'reject', 'return'):
-            raise ValueError('choice must be approve, reject or return')
-        if payload['choice'] not in request['options']:
-            raise ValueError('choice must be one of the request options')
-        if payload['case_id'] != request['case_id']:
-            raise ValueError('decision must reference the frozen case shown for this request')
-    else:
-        if payload['action'] not in ('hold', 'escalate') or payload['action'] != request['default_action']:
-            raise ValueError('only the predefined safe default can be applied')
-        due = request['due_at']
-        if due is None or _timestamp_key(due) > _timestamp_key(datetime.now(timezone.utc).isoformat()):
-            raise ValueError('request is not due')
+    if payload['action'] not in ('hold', 'escalate') or payload['action'] != request['default_action']:
+        raise ValueError('only the predefined safe default can be applied')
+    due = request['due_at']
+    if due is None or _timestamp_key(due) > _timestamp_key(datetime.now(timezone.utc).isoformat()):
+        raise ValueError('request is not due')
+
+
+def receipt_confirmation(receipt):
+    """Only the execution-session format binds these fields to the receipt ID."""
+    data = receipt['payload'].get('confirmation')
+    if (isinstance(data, dict) and receipt.get('actor_source') == 'execution_session'
+            and receipt.get('identity_status') == 'unverified' and receipt['event_id'] == _record_event_id(receipt)):
+        return data
+    return {}
+
+
+def _request_options(request):
+    choices = {}
+    for option in request['options']:
+        choice = option.get('choice') if isinstance(option, dict) else option
+        if isinstance(choice, str):
+            choices[choice.strip()] = option
+    return choices
+
+
+def _invalid_confirmation_fields(request, data):
+    choices = _request_options(request)
+    invalid = []
+    for field in CONFIRMATION_FIELDS:
+        value = data.get(field)
+        if value is None or isinstance(value, str) and not value.strip():
+            continue  # Missing fields may be recorded, but cannot authorize handoff.
+        if (not isinstance(value, str) or (field == 'choice' and value.strip() not in choices)
+                or (field == 'confirmed_at' and not valid_timestamp(value))):
+            invalid.append(field)
+    return invalid
+
+
+def confirmation_status(request, receipt):
+    data = receipt_confirmation(receipt)
+    invalid = _invalid_confirmation_fields(request, data)
+    missing = [field for field in CONFIRMATION_FIELDS
+               if field in invalid or not (data.get(field) or '').strip()]
+    if missing:
+        return dict(status='incomplete', missing=missing)
+    choice = data['choice'].strip()
+    option = _request_options(request)[choice]
+    if isinstance(option, dict) and type(option.get('proceeds')) is bool:
+        if option['proceeds']:
+            return dict(status='approve')
+        return dict(status='does_not_proceed', choice=choice, consequence=option['consequence'])
+    return dict(status='undeclared', choice=choice)
+
+
+def _can_replace_request(previous, answer, replacement):
+    def declared(request):
+        return all(isinstance(o, dict) and type(o.get('proceeds')) is bool for o in request['options'])
+
+    category = human_request_category(previous)
+    if (not category or category != human_request_category(replacement)
+            or previous['subject_ref'] != replacement['subject_ref'] or not declared(replacement)):
+        return False
+    status = answer['status'] if answer else 'pending'
+    if status in ('pending', 'incomplete'):
+        return not declared(previous)
+    return status in ('approve', 'reject', 'return', 'does_not_proceed', 'undeclared')
+
+
+def request_answers(events):
+    """Project the effective confirmation, default or replacement of each request."""
+    requests = {e['event_id']: e['payload'] for e in events if e['type'] == 'approval_requested'}
+    answers = {}
+    for event in events:
+        parent = event['responds_to']
+        if parent not in requests:
+            continue
+        kind = event['type']
+        current = answers.get(parent)
+        if kind == 'approval_requested':
+            if _can_replace_request(requests[parent], current, event['payload']):
+                answers[parent] = dict(status='superseded', superseded_by=event['payload']['request_id'])
+            continue
+        if current and current['status'] != 'incomplete':
+            continue  # A later execution result cannot change a recorded decision or default.
+        if kind == 'approval_decided':
+            answers[parent] = dict(status=event['payload']['choice'])
+        elif kind == 'default_applied':
+            answers[parent] = dict(status=event['payload']['action'])
+        elif kind == 'execution_receipted' and (not current or receipt_confirmation(event)):
+            answers[parent] = confirmation_status(requests[parent], event)
+    return answers
 
 
 def handoff_approval_blockers(events):
-    """Return the task's requests that have not received an explicit approval."""
-    answers = {event['responds_to']: event for event in events
-               if event['type'] in ('approval_decided', 'default_applied')}
+    """Return active human-reserved requests whose handoff is still blocked."""
+    answers = request_answers(events)
     blockers = []
     for request in events:
-        if request['type'] != 'approval_requested':
-            continue
-        answer = answers.get(request['event_id'])
-        status = 'pending'
-        if answer is not None:
-            if answer['type'] == 'approval_decided':
-                status = answer['payload']['choice']
-                if status == 'approve':
-                    continue
-            else:
-                status = answer['payload']['action']
-        blockers.append(dict(request_id=request['payload']['request_id'], status=status))
+        if request['type'] == 'approval_requested' and human_request_category(request['payload']):
+            answer = answers.get(request['event_id'], dict(status='pending'))
+            if answer['status'] not in ('approve', 'superseded'):
+                blockers.append(dict(request_id=request['payload']['request_id'], **answer))
     return blockers
 
 
 def _claim_block_reason(events):
     blockers = handoff_approval_blockers(events)
     if blockers:
-        return 'Handoff requires approval of: ' + ', '.join(
-            '{request_id} ({status})'.format(**blocker) for blocker in blockers)
+        details = []
+        for blocker in blockers:
+            reason = '{request_id} ({status})'.format(**blocker)
+            if 'missing' in blocker:
+                reason += ' missing ' + ', '.join(blocker['missing'])
+            elif 'choice' in blocker:
+                reason += ' ' + blocker['choice']
+                if 'consequence' in blocker:
+                    reason += ': ' + blocker['consequence']
+            details.append(reason)
+        return 'Handoff blocked by: ' + ', '.join(details)
     return None
 
 
@@ -883,14 +1014,33 @@ def validate_new(project, events, event_type, responds_to, actor_role, payload, 
     elif event_type == 'acceptance_decided':
         _validate_acceptance(events, parent, actor_role, payload)
     elif event_type == 'approval_requested':
-        _validate_request(events, payload)
-    elif event_type in ('approval_decided', 'default_applied'):
-        _validate_answer(events, event_type, parent, payload)
+        _check_request_fields(payload)
+        if parent['type'] == 'approval_requested':
+            answer = request_answers(events).get(parent['event_id'])
+            if not _can_replace_request(parent['payload'], answer, payload):
+                raise ValueError('cannot replace this request: check its status, subject and category')
+        if any(e['type'] == 'approval_requested' and e['payload']['request_id'] == payload['request_id']
+               for e in events):
+            raise ValueError('request_id must be unique on this task')
+    elif event_type == 'approval_decided':
+        raise ValueError('no human-reserved request can be decided on the board')
+    elif event_type == 'default_applied':
+        _validate_default(events, parent, payload)
     elif event_type in ('handoff_claimed', 'followup_completed'):
         _validate_handoff(events, event_type, parent, actor_role, payload)
     elif event_type == 'execution_receipted':
-        if _has_reply(events, parent['event_id'], event_type):
-            raise ValueError('execution receipt already recorded for this request')
+        if not human_request_category(parent['payload']):
+            raise ValueError('execution receipts require a human-reserved request')
+        if 'confirmation' in payload:
+            data = payload['confirmation']
+            if not isinstance(data, dict):
+                raise ValueError('confirmation must be an object')
+            invalid = _invalid_confirmation_fields(parent['payload'], data)
+            if invalid:
+                raise ValueError('invalid confirmation fields: ' + ', '.join(invalid))
+            answer = request_answers(events).get(parent['event_id'])
+            if data and answer and answer['status'] != 'incomplete':
+                raise ValueError('this request already has a recorded decision or default')
 
 
 COMMANDS = {
@@ -904,11 +1054,12 @@ COMMANDS = {
     'review': ('review_recorded', 'checks, review_ref, reviewer, provider, verdict'),
     'accept': ('acceptance_decided', 'review_id, case_id, decision, reason, next_role, action, revision; '
                'include unmet_criteria for a return'),
-    'request': ('approval_requested', 'case_id, request_id, subject_ref, action_class, options, '
+    'request': ('approval_requested', 'case_id, request_id, subject_ref, action_class, question, options, '
                 'recommendation, reason, authorized_role, policy_ref, due_at, default_action'),
     'claim': ('handoff_claimed', 'handoff_id, receiver_role (optional action must match the assignment)'),
     'complete': ('followup_completed', 'result_ref (optional action must match the assignment)'),
-    'execution-receipt': ('execution_receipted', 'execution_ref, outcome'),
+    'execution-receipt': ('execution_receipted', 'execution_ref, outcome, confirmation '
+                          '{choice, human_quote, session_ref, confirmed_at}'),
 }
 COMMAND_NOTES = {
     'freeze': 'before maps fact names to {value, source_ref, observed_at}. For an unknown, use '
@@ -926,8 +1077,16 @@ COMMAND_NOTES = {
     'accept': 'Respond to the receipt for the current submission. Use passed or returned. '
               'Freeze the evidence for this decision under its own case_id first. '
               'Allowed handoff actions: {}.'.format(', '.join(sorted(INTERNAL_ACTIONS))),
-    'request': 'Freeze the request under its own case_id first. An external action is confirmed '
-               'in the execution session. Record the result with execution-receipt.',
+    'request': 'Freeze a separate case for a human decision about direction, external_commitment, '
+               'spend or delete. Write one question and options of the form {choice, consequence, proceeds}. '
+               'Set proceeds to true or false. To replace a decided request, use a new request ID '
+               'and case, and respond directly to the previous request for the same subject and category. '
+               'Name the recommended choice and give its reason. Confirm external actions in the '
+               'execution session and record the result with execution-receipt.',
+    'execution-receipt': 'Respond to the original request. Record the human’s selected option, exact '
+                         'words, execution session and confirmation time with UTC offset. Only a complete '
+                         'confirmation of a choice declared proceeds=true releases the handoff. An incomplete '
+                         'receipt can be followed by a receipt containing all four fields together.',
 }
 
 

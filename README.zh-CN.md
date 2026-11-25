@@ -90,7 +90,7 @@ python "$HOME/fleet-handbook/install.py" --lang zh --host all --project .
 
 想看当前谁在等谁，也可以用 `fleet-chart` 从项目记录生成看板（一页网页），用浏览器打开 `fleet/看板.html`。
 
-如果有内部审阅请示等你答复，可以启动[本机看板服务](skills/fleet-chart/SKILL.zh.md#单据事件)，打开终端打印的一次性登录链接。
+打开[本机看板服务](skills/fleet-chart/SKILL.zh.md#单据事件)在终端打印的一次性登录链接，可查看请示、选项后果和执行回执。每个选项都要写明下一岗能否接着办。每件待决请示的回执都记全所选项、人的原话、会话和确认时间，且所选项允许接着办，下一岗才能签领。
 
 ## 交回证据，让下一位能接手
 

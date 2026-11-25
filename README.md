@@ -92,7 +92,7 @@ Once your fleet is in place, choose a decision you need to make now, such as wha
 
 To see who is waiting on whom, ask `fleet-chart` to make a board, a web page built from your project’s records, then open `fleet/board.html` in your browser.
 
-To answer an internal review request assigned to you, start the [local board service](skills/fleet-chart/SKILL.md#task-events) and open the one-time login link printed in your terminal.
+Open the one-time login link printed by the [local board service](skills/fleet-chart/SKILL.md#task-events) to see requests, what each choice would do, and execution receipts. Each option states whether the next role may proceed. To claim the handoff, every pending request needs a receipt recording a choice that allows it to proceed, the human’s exact words, the session and the confirmation time.
 
 ## Hand back the evidence so the next member can take over
 

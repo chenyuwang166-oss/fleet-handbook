@@ -2,10 +2,11 @@
 
 [简体中文](TESTING.zh-CN.md)
 
-What was tested: only what the table below lists, all on Windows (the Ubuntu row ran in WSL 2), each in a separate project or a fresh configuration directory. The task-run rows used synthetic annual-report material.
+The table records each run. The board pilot used a real project. The other runs took place on Windows (the Ubuntu row ran in WSL 2), each in a separate project or a fresh configuration directory. Those task runs used synthetic annual-report material.
 
 | Tool and configuration | Date | Observed work | Result |
 |---|---|---|---|
+| Board inbox · real-project pilot | 2026-11-25 | Step 15 sent accepted internal research for human approval even though the next action was also internal. The reader could not tell what decision was needed and said the acceptor already had authority to proceed. | Decision unclear at a glance. Revised flow awaits a live retest. |
 | Codex · codex-cli 0.160.0; author: another provider's model via MetaCode 0.2.33 | 2026-11-15 | Built the project, drew the organization chart, wrote task briefs, dispatched work (on Windows, the human ran the project manager's command in their own terminal), completed two rounds of drafting and review, wrote a handoff, continued in a new session, and passed the second draft. | Ran end to end |
 | Codex · codex-cli 0.170.0 · gpt-6.2-sol (one run each at medium and highest reasoning effort), plus another provider's model via MetaCode 0.2.33 (one run each in Chinese and English) | 2026-11-20 | Given only the new README prompt in an empty project, each returned the role table, who reports to whom, who reviews whose work, decisions left to the human, an organization chart that included the human, and what to check first at handoff, all in the first reply. From the first message to seeing the chart, Codex took about 6.4 minutes at medium reasoning effort and 8.6 minutes at the highest effort, excluding typing time. | Ran end to end |
 | MetaCode continuity | 2026-11-11 | Continued in a new session from the project card and handoff, checked facts against the source, preserved the existing delivery, and left human decisions to the human. | Ran end to end |
@@ -26,5 +27,7 @@ Other tools that use the Agent Skills format: format-compatible; feedback welcom
 Codex acted as project manager and reviewer; another provider's model, called through MetaCode, wrote the summary. The first review caught a recommendation labeled as source fact and a delivery mixed with task-brief commentary. A new session read the project card and handoff, prepared the revision task brief, and reviewed the returned second draft. The corrected evidence labels and standalone summary passed.
 
 ## Repeat a test
+
+To repeat pilot step 15, start with an accepted internal research task. Check that the inbox gets no request and the next role can claim the handoff. Then choose a real decision reserved for the human. Show the reader just the request and ask what they need to decide and what each choice would do. Record their answer as the result of that run.
 
 Use your own non-sensitive material or create synthetic material for the test, then follow [installation](install/README.md). Record the tool, version, model, date and completed work separately. To test continuity, write a handoff, give a new session only a brief request to continue, then check source facts, existing deliveries and decisions left to the human. Python unit tests check local files and scripts; they do not replace a live model workflow or continuity test.
