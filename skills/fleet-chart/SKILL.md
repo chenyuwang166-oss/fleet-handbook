@@ -23,7 +23,7 @@ Generate the four-part local board from the package root with `python -X utf8 sk
 
 ## Task events
 
-Run `python -X utf8 skills/fleet-chart/scripts/fleet_events.py --help` for the commands, or `dispatch --help` after the script name for the dispatch fields. Start with `freeze --project . --task-id draft --actor-role Coordinator --base-rev root --payload-file context.json`. Each action appends one file. Use the returned `receipt.event_id` to identify the event you are responding to (`--responds-to`), and the head from `show --project . --task-id draft` for `--base-rev`.
+Run `python -X utf8 skills/fleet-chart/scripts/fleet_events.py --help` for the commands, or `dispatch --help` after the script name for the dispatch fields. Start with `freeze --project . --task-id task-1 --actor-role Coordinator --base-rev root --payload-file context.json`. Each action appends one file. Use the returned `receipt.event_id` to identify the event you are responding to (`--responds-to`), and the head from `show --project . --task-id task-1` for `--base-rev`.
 
 In `context.json`, give the decision a `case_id`, record observations in `before`, and map task IDs to the visible revisions in `visible_heads` (use `{}` for no history). For dispatch, the observed `dispatch_policy` records `effective`, `authorized_role`, `assignee_provider`, `reviewer_provider` and `effort`, with the rule’s source and observation time. Use `freeze --help` for the observation format.
 

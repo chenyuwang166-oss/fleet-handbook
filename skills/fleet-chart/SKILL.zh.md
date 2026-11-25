@@ -23,7 +23,7 @@ python -X utf8 skills/fleet-chart/scripts/fleet_chart.py /path/to/my-project/fle
 
 ## 单据事件
 
-运行 `python -X utf8 skills/fleet-chart/scripts/fleet_events.py --help` 查看命令，在脚本名后用 `dispatch --help` 查看派单字段。先用 `freeze --project . --task-id draft --actor-role Coordinator --base-rev root --payload-file context.json` 冻结依据。每办一件事新增一个文件，原记录保留。用回执里的 `receipt.event_id` 指明在回应哪件事（`--responds-to`），用 `show --project . --task-id draft` 查到的链头填 `--base-rev`。
+运行 `python -X utf8 skills/fleet-chart/scripts/fleet_events.py --help` 查看命令，在脚本名后用 `dispatch --help` 查看派单字段。先用 `freeze --project . --task-id task-1 --actor-role Coordinator --base-rev root --payload-file context.json` 冻结依据。每办一件事新增一个文件，原记录保留。用回执里的 `receipt.event_id` 指明在回应哪件事（`--responds-to`），用 `show --project . --task-id task-1` 查到的链头填 `--base-rev`。
 
 在 `context.json` 中为本次决定填写 `case_id`，把事前依据写进 `before`，把当时可见的单号和对应版本写进 `visible_heads`（没有前史填 `{}`）。派单依据 `dispatch_policy` 记下 `effective`、`authorized_role`、`assignee_provider`、`reviewer_provider`、`effort`，并附规则来源和观察时间。依据格式见 `freeze --help`。
 
