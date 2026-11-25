@@ -31,7 +31,7 @@ python -X utf8 skills/fleet-chart/scripts/fleet_chart.py /path/to/my-project/fle
 
 下一岗动作限 `archive`、`revise`、`reassign`、`review`、`prepare`（在项目内准备待人审的材料）、`hold`、`escalate`、`record`。内部调研等日常工作由验收人定，验收通过即可交下一岗签领。
 
-只有定方向（`direction`）、对外承诺（`external_commitment`）、花钱（`spend`）、删除（`delete`）可以发请示。旧名 `external_send`、`send_email`、`push` 都归对外承诺。用 `action_class` 写明类别，`authorized_role` 填 `human`。`question` 直接问人要定的事，例如“这一期要把目标从调研扩大到制作样稿吗？” `options` 里每项写选项名 `choice`、具体后果 `consequence`，以及下一岗能否接着办的布尔值 `proceeds`。例如，“扩大目标”让下一岗制作样稿，“维持原目标”让下一岗整理调研报告，两项都填 `true`；“暂缓”让下一岗等新安排，填 `false`。`recommendation` 填所荐选项，`reason` 解释为什么推荐。验收理由另列在选项下方，标为“参考”。
+只有定方向（`direction`）、对外承诺（`external_commitment`）、花钱（`spend`）、删东西（`delete`）可以发请示。旧名 `external_send`、`send_email`、`push` 都归对外承诺。用 `action_class` 写明类别，`authorized_role` 填 `human`。`question` 直接问人要定的事，例如“这一期要把目标从调研扩大到制作样稿吗？” `options` 里每项写选项名 `choice`、具体后果 `consequence`，以及下一岗能否接着办的布尔值 `proceeds`。例如，“扩大目标”让下一岗制作样稿，“维持原目标”让下一岗整理调研报告，两项都填 `true`；“暂缓”让下一岗等新安排，填 `false`。`recommendation` 填所荐选项，`reason` 解释为什么推荐。验收理由另列在选项下方，标为“参考”。
 
 运行 `python -X utf8 skills/fleet-chart/scripts/fleet_board_server.py --project <项目目录>`，打开终端打印的一次性登录链接。链接从启动起 30 分钟内可用一次，会话从登录起有效 30 分钟。按 Ctrl+C 停止后重启可取新链接。网页可查任务单、原件、请示和值守记录。四类请示都由人在执行会话里当面确认，包括对外发送和推送。看板只展示登记的确认和执行回执。“执行会话登记，未核身份”表示登记来源已知，板上无法验证发言人身份。
 

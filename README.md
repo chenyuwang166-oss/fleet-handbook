@@ -92,7 +92,7 @@ Once your fleet is in place, choose a decision you need to make now, such as wha
 
 To see who is waiting on whom, ask `fleet-chart` to make a board, a web page built from your project’s records, then open `fleet/board.html` in your browser.
 
-Open the one-time login link printed by the [local board service](skills/fleet-chart/SKILL.md#task-events) to see requests, what each choice would do, and execution receipts. Each option states whether the next role may proceed. To claim the handoff, every pending request needs a receipt recording a choice that allows it to proceed, the human’s exact words, the session and the confirmation time.
+The board asks you to decide only the four things above: direction, external commitments, spending and deletion. Each request states what you need to decide and what each choice would do. You answer in the conversation, and the board records it. Everything else is decided by the acceptor against the agreed criteria, and the next role carries on. To view it in a browser, run the [local board service](skills/fleet-chart/SKILL.md#task-events) and open the one-time login link it prints.
 
 ## Hand back the evidence so the next member can take over
 
