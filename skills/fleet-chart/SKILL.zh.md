@@ -21,6 +21,16 @@ python -X utf8 skills/fleet-chart/scripts/fleet_chart.py /path/to/my-project/fle
 
 生成四块本地看板：从技能包根目录运行 `python -X utf8 skills/fleet-chart/scripts/fleet_board.py --project <项目目录>`，按项目文件名自动选择中文 `fleet/看板.html` 或英文 `fleet/board.html`，判断不出用中文；`--lang zh|en` 可覆盖。依次显示“等你、在干的活、做成了、成员名册”：项目卡待定条目按开头日期排，无日期不留标签、正文占满；明确写明当前不用人做的条目收在可展开说明中，不计入等待数；成员卡的派驻只显示第一个中英文分号之前的部分，悬停可看全文；任务书、交付、日志与审核共同确定岗位、派驻、状态与明确起止耗时。成品文件在，看板才标为“收到”。只有 `-说明.md` 或 `-notes.md` 时，看板显示说明文件首行写明的未完成情况或卡点。说明写了“完成”，成品文件却不在，也不算收到。最新审核未通过的留在在干的活并标红退回，做成了只列最新审核通过且日期在最近七天的交付；计数只数通过的，首审证据不足不显示一次过比例。用 `--today YYYY-MM-DD` 指定截止日，统计这一天和之前的 6 天。无文内日期时用交付文件日期，计数旁注明按文件时间。派出或在跑算忙，按名册显示岗位，并链接已有完整组织图。执行结束、收到交付、审核通过是三项分开的判定。脚本用标准库离线生成单文件；文件变了，重新生成就更新。
 
+## 单据事件
+
+运行 `python -X utf8 skills/fleet-chart/scripts/fleet_events.py --help` 查看命令，在脚本名后用 `dispatch --help` 查看派单字段。先用 `freeze --project . --task-id draft --actor-role Coordinator --base-rev root --payload-file context.json` 冻结依据。每办一件事新增一个文件，原记录保留。用回执里的 `receipt.event_id` 指明在回应哪件事（`--responds-to`），用 `show --project . --task-id draft` 查到的链头填 `--base-rev`。
+
+在 `context.json` 中为本次决定填写 `case_id`，把事前依据写进 `before`，把当时可见的单号和对应版本写进 `visible_heads`（没有前史填 `{}`）。派单依据 `dispatch_policy` 记下 `effective`、`authorized_role`、`assignee_provider`、`reviewer_provider`、`effort`，并附规则来源和观察时间。依据格式见 `freeze --help`。
+
+交件重投保留原回应对象。交付项编号、原件和回单字节相同，改名后或验收后重投仍取回首次回执。带上每个原件的 `sha256` 和首次回执里的 `receipt_sha256`，即使文件已删除，也能取回该回执。退回后再交，回应那条退回事件，登记为新的一件，可重新签收。复核时用 `provider` 填写实际复核厂商。
+
+下一岗动作限 `archive`、`revise`、`reassign`、`review`、`prepare`（在项目内准备待人审的材料）、`hold`、`escalate`、`record`。对外发送、花钱、删除、推送等事项先立请示，在执行会话确认，板上用 `execution-receipt` 登记结果。
+
 ## 周报卡和存成图片
 
 生成和核对卡片、图片都用技能自带脚本，不在人的项目中新建生成或检查脚本。临时检查用命令行内联命令或系统临时目录，不在项目中留下检查脚本。
