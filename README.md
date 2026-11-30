@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 By MeTask AI Lab. [Who we are and how to reach us](#who-we-are)
 
-**An AI fleet trained a decision model that JevBench ranks #2 among 243 open-weights systems.**
+**An AI fleet trained a decision model that JevBench ranks #2 among 243 open-weights systems (as of November 19, 2026).**
 
 **We're open-sourcing more than the model: the organization that trained it.**
 
