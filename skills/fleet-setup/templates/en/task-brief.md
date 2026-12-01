@@ -1,4 +1,4 @@
-Read root AGENTS.md and fleet/principles.md first; work from the project root.
+Members invoked by a command skip startup steps in the project instructions and read the files they need within the brief's Boundaries. Read root AGENTS.md and fleet/principles.md first; work from the project root.
 
 # Task brief: 〔待定：Task name〕
 

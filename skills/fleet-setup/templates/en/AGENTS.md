@@ -35,4 +35,4 @@ The working directory is the project root containing this file.
 Shared working files live in `fleet/`:
 `fleet/principles.md` · `fleet/values.md` · `fleet/members.md` (roster) · `fleet/decisions.md` · `fleet/opportunities.md` · `fleet/handoff.md` · `fleet/approvals.md` (approval table).
 Role descriptions live in `fleet/role-cards/`, one brief per task in `fleet/task-briefs/`, and results in `fleet/deliveries/`.
-Root `CLAUDE.md` imports this file with `@AGENTS.md`. Members invoked by a command perform only the work authorized in their brief.
+Root `CLAUDE.md` imports this file with `@AGENTS.md`. Members invoked by a command perform only the work authorized in their brief, skip startup steps in the project instructions, and read the files they need within the brief's Boundaries.
