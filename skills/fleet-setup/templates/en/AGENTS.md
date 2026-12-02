@@ -26,7 +26,7 @@ When human help is needed, explain what to do and why, give only one step at a t
 
 ## Decisions needed
 
-〔待定：Date (YYYY-MM-DD), role waiting, specific action, recommendation, reasoning, and decision maker〕
+〔待定：Date (YYYY-MM-DD), role waiting, specific action, recommendation, reasoning, decision maker, and where to check for completion〕
 
 ## File map
 
