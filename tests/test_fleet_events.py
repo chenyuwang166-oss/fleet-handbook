@@ -933,6 +933,136 @@ class FleetEventTests(unittest.TestCase):
                        submitted, received, review, accepted):
             self.assertNotIn(hidden, serialized)
 
+    def cited_rule(self):
+        quote = 'D017: Do not cite rankings in outgoing letters.'
+        (self.project / 'decisions.md').write_text('# Decisions\n' + quote + '\n', encoding='utf-8')
+        return {'finding': 'Paragraph 2 cites a ranking.', 'path': 'decisions.md', 'line': 2, 'quote': quote}
+
+    def outside_return(self):
+        rule = self.cited_rule()
+        _, _, receipt, passed = self.pending_acceptance('passed')
+        decision = dict(passed, decision='returned', action='revise', next_role='Writer',
+                        reason=rule['finding'], rule_violations=[rule])
+        return receipt, decision
+
+    def test_return_basis_a_assigned_condition_still_returns(self):
+        _, _, receipt, decision = self.pending_acceptance('returned')
+        result = self.append('acceptance_decided', receipt, 'Editor', decision)
+        self.assertEqual(result['status'], 'created')
+        self.assertEqual(result['receipt']['schema_version'], 1)
+        self.assertEqual(result['receipt']['payload']['unmet_criteria'], [CRITERION])
+
+    def test_return_basis_b_passed_review_and_omitted_written_rule(self):
+        receipt, decision = self.outside_return()
+        self.created('acceptance_decided', receipt, 'Editor', decision)
+        self.assertEqual(self.records('review_recorded')[0]['payload']['verdict'], 'passed')
+        accepted = self.records('acceptance_decided')[0]['payload']
+        self.assertEqual(accepted['rule_violations'], decision['rule_violations'])
+        self.assertFalse(accepted.get('unmet_criteria'))
+        self.assertEqual(self.records('task_dispatched')[0]['payload']['criteria'], [CRITERION])
+
+    def test_return_basis_c_uncited_finding_is_only_a_suggestion(self):
+        _, _, receipt, passed = self.pending_acceptance('passed')
+        tip = 'I prefer a shorter greeting.'
+        attempted = dict(passed, decision='returned', action='revise', next_role='Writer',
+                         rule_violations=[{'finding': tip}])
+        with self.assertRaisesRegex(ValueError, 'needs finding, path, line and quote'):
+            self.append('acceptance_decided', receipt, 'Editor', attempted)
+        self.assertEqual(self.records('acceptance_decided'), [])
+        self.created('acceptance_decided', receipt, 'Editor', dict(passed, suggestions=[tip]))
+        accepted = self.records('acceptance_decided')[0]['payload']
+        self.assertEqual((accepted['decision'], accepted['suggestions']), ('passed', [tip]))
+        self.assertEqual(events.show_task(self.project, TASK)['revision_criteria'], [CRITERION])
+
+    def test_return_basis_d_mixed_findings_on_the_bilingual_board(self):
+        rule = self.cited_rule()
+        _, _, receipt, decision = self.pending_acceptance('returned')
+        decision.update(rule_violations=[rule], suggestions=['Shorten <greeting>.'])
+        self.created('acceptance_decided', receipt, 'Editor', decision)
+        board_spec = importlib.util.spec_from_file_location('fleet_board', SCRIPT.with_name('fleet_board.py'))
+        board = importlib.util.module_from_spec(board_spec)
+        board_spec.loader.exec_module(board)
+        for lang, labels in [('zh', ('未达条件', '派单条件以外的理由', '下版建议（不阻断）', '重交适用条件')),
+                             ('en', ('Unmet criteria', 'Reason outside assigned criteria',
+                                     'Suggestions (non-blocking)', 'Criteria for resubmission'))]:
+            page = board.render_view(self.project, 'task', lang, task_id=TASK)
+            for value in (*labels, CRITERION, rule['finding'], rule['quote'], 'decisions.md:2', 'Shorten &lt;greeting&gt;.'):
+                self.assertIn(value, page)
+            self.assertNotIn('<greeting>', page)
+
+    def test_return_basis_missing_source_rejects_entire_return(self):
+        receipt, decision = self.outside_return()
+        missing = dict(decision['rule_violations'][0], path='absent.md')
+        decision['rule_violations'].append(missing)
+        decision['unmet_criteria'] = [CRITERION]
+        with self.assertRaisesRegex(ValueError, 'cannot read rule source'):
+            self.append('acceptance_decided', receipt, 'Editor', decision)
+        self.assertEqual(self.records('acceptance_decided'), [])
+
+    def test_return_basis_missing_or_wrong_entry_rejects(self):
+        receipt, decision = self.outside_return()
+        item = decision['rule_violations'][0]
+        for changes in ({'line': 8}, {'line': 1}, {'quote': 'D017: Ban all numbers.'},
+                        {'line': True}, {'line': 0}, {'path': '../decisions.md'}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.append('acceptance_decided', receipt, 'Editor',
+                            dict(decision, rule_violations=[dict(item, **changes)]))
+        self.assertEqual(self.records('acceptance_decided'), [])
+
+    def test_return_basis_only_suggestions_cannot_return(self):
+        _, _, receipt, passed = self.pending_acceptance('passed')
+        tip = 'Use a shorter greeting.'
+        decision = dict(passed, decision='returned', reason=tip, unmet_criteria=[], suggestions=[tip])
+        with self.assertRaisesRegex(ValueError, 'suggestions cannot block'):
+            self.append('acceptance_decided', receipt, 'Editor', decision)
+        with self.assertRaisesRegex(ValueError, 'must come from the dispatch criteria'):
+            self.append('acceptance_decided', receipt, 'Editor', dict(decision, unmet_criteria=[tip]))
+        self.assertEqual(self.records('acceptance_decided'), [])
+
+    def test_return_basis_resubmission_uses_carried_criteria(self):
+        receipt, decision = self.outside_return()
+        quote = decision['rule_violations'][0]['quote']
+        returned = self.created('acceptance_decided', receipt, 'Editor', dict(decision, suggestions=['Shorten it.']))
+        self.assertEqual(self.cli_json('show', '--project', self.project, '--task-id', TASK)['revision_criteria'],
+                         [CRITERION, quote])
+        revised = self.created('delivery_submitted', returned, 'Writer', dict(delivery_payload(), revision='2'))
+        received = self.receive(revised)
+        review = self.created('review_recorded', revised, 'Reviewer',
+                              dict(checks=[{'criterion': CRITERION, 'result': 'passed'},
+                                           {'criterion': quote, 'result': 'still cites a ranking'}],
+                                   verdict='returned', reviewer='Reviewer', provider='Provider B', review_ref='review.md'))
+        self.freeze('accept-v2')
+        payload = dict(self.acceptance(review, 'returned', 'accept-v2'), revision='2', unmet_criteria=[quote])
+        self.created('acceptance_decided', received, 'Editor', payload)
+        self.assertEqual(len(self.records('task_dispatched')), 1)
+        self.assertEqual([r['payload']['revision'] for r in self.records('acceptance_decided')], ['1', '2'])
+
+    def test_return_basis_retries_bind_rule_and_suggestions(self):
+        receipt, decision = self.outside_return()
+        decision['suggestions'] = ['Shorten the greeting.']
+        first = self.append('acceptance_decided', receipt, 'Editor', decision)['receipt']
+        (self.project / 'decisions.md').write_text('Updated after acceptance.', encoding='utf-8')
+        retry = self.append('acceptance_decided', receipt, 'Editor', decision)
+        self.assertEqual((retry['status'], retry['receipt']), ('duplicate', first))
+        for change in ({'suggestions': ['Add a headline.']},
+                       {'rule_violations': [dict(decision['rule_violations'][0], finding='Different finding')]}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.append('acceptance_decided', receipt, 'Editor', dict(decision, **change))
+        self.assertEqual(self.records('acceptance_decided'), [first])
+
+    def test_return_basis_legacy_extension_is_not_a_verified_rule(self):
+        _, _, receipt, decision = self.pending_acceptance('returned')
+        result = self.append('acceptance_decided', receipt, 'Editor', decision)['receipt']
+        # An old writer could persist arbitrary extension fields without binding them in its key.
+        slot = self.project / 'fleet/events/tasks' / result['stream_id'] / (result['base_rev'] + '.json')
+        result['payload']['rule_violations'] = [{'finding': 'Unaudited old extension'}]
+        result.pop('record_hash')
+        result['record_hash'] = canonical_hash(result)
+        slot.write_bytes(json.dumps(result).encode('utf-8'))
+        state = events.show_task(self.project, TASK)
+        self.assertIsNone(state['error'])
+        self.assertEqual(state['revision_criteria'], [CRITERION])
+
     def test_acceptance_requires_matching_receipt_review_revision_and_independence(self):
         dispatch = self.dispatch()
         submitted = self.deliver(dispatch)

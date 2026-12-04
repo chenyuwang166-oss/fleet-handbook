@@ -1015,6 +1015,9 @@ class EventPage:
                             ('执行人', 'Assignee', dispatch.get('assignee')), ('复核人', 'Reviewer', dispatch.get('reviewer')),
                             ('验收人', 'Acceptor', dispatch.get('acceptor')), ('条件', 'Criteria', dispatch.get('criteria')),
                             ('下一岗', 'Next role', task['next_role'])]))
+        criteria = events_api.revision_criteria(stream['events'])
+        if criteria and criteria != dispatch.get('criteria'):
+            out.append(self.fields([('重交适用条件', 'Criteria for resubmission', criteria)]))
         if stream['error']:
             out.append('<p>{} {}</p>'.format(self.t('记录损坏，以下仅为可核部分。', 'Damaged history; verified prefix shown.'),
                                               self.h(stream['error'])))
@@ -1064,8 +1067,16 @@ class EventPage:
                 out.append(self.fields([('结论', 'Verdict', p['verdict']), ('审核理由', 'Review findings', p['checks']),
                                         ('审核记录', 'Review record', p['review_ref'])]))
             elif kind == 'acceptance_decided':
-                out.append(self.fields([('理由', 'Reason', p['reason']), ('未达条件', 'Unmet criteria', p.get('unmet_criteria', [])),
+                out.append(self.fields([('版本', 'Revision', p['revision']), ('理由', 'Reason', p['reason']),
+                                        ('未达条件', 'Unmet criteria', p.get('unmet_criteria', [])),
                                         ('下一岗', 'Next role', p['next_role']), ('后续动作', 'Follow-up action', p['action'])]))
+                if event['schema_version'] == events_api.CITED_ACCEPTANCE_VERSION:
+                    for rule in p.get('rule_violations', []):
+                        source = '{}:{}'.format(rule['path'], rule['line'])
+                        out.append(self.fields([('派单条件以外的理由', 'Reason outside assigned criteria', rule['finding']),
+                                                ('成文规矩', 'Written rule', rule['quote']), ('出处', 'Source', source)]))
+                    if p.get('suggestions'):
+                        out.append(self.fields([('下版建议（不阻断）', 'Suggestions (non-blocking)', p['suggestions'])]))
             elif kind == 'execution_receipted':
                 request, _ = by_id.get(event['responds_to'], ({}, None))
                 out.append(self.receipt(request, event))

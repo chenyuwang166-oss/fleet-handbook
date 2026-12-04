@@ -13,6 +13,8 @@ import tempfile
 
 
 SCHEMA_VERSION = 1
+CITED_ACCEPTANCE_VERSION = 2
+ACCEPTANCE_FIELDS = ('rule_violations', 'suggestions')
 ROOT = 'root'
 INTERNAL_ACTIONS = frozenset(('archive', 'revise', 'reassign', 'review', 'prepare', 'hold',
                               'escalate', 'record'))
@@ -143,7 +145,8 @@ def _load_slot(path, key, seen):
     if stored_hash != digest(record):
         raise ValueError('record_hash mismatch')
     record['record_hash'] = stored_hash
-    if type(record['schema_version']) is not int or record['schema_version'] != SCHEMA_VERSION:
+    versions = (SCHEMA_VERSION, CITED_ACCEPTANCE_VERSION) if record['type'] == 'acceptance_decided' else (SCHEMA_VERSION,)
+    if type(record['schema_version']) is not int or record['schema_version'] not in versions:
         raise ValueError('unsupported schema_version')
     if task_key(record['task_id']) != key or record['stream_id'] != key:
         raise ValueError('incorrect task stream')
@@ -370,7 +373,8 @@ def append_event(project, task_id, event_type, responds_to, base_rev, actor_role
         elif event_type == 'context_frozen':
             payload = normalize_snapshot(payload)
         _check_payload_times(event_type, payload)
-        event_id = event_key(task_id, event_type, responds_to, actor_role, payload)
+        version = _event_schema(event_type, payload)
+        event_id = event_key(task_id, event_type, responds_to, actor_role, payload, schema_version=version)
     except (KeyError, TypeError, IndexError) as exc:
         raise ValueError('invalid payload: ' + str(exc)) from exc
     prior = _prior_result(state, event_id, base_rev, directory, event_type, responds_to, payload,
@@ -392,7 +396,7 @@ def append_event(project, task_id, event_type, responds_to, base_rev, actor_role
         validate_new(project, state['events'], event_type, responds_to, actor_role, payload, roots, when)
     except (KeyError, TypeError, IndexError) as exc:
         raise ValueError('invalid payload: ' + str(exc)) from exc
-    record = dict(schema_version=SCHEMA_VERSION, task_id=task_id, stream_id=key, type=event_type,
+    record = dict(schema_version=version, task_id=task_id, stream_id=key, type=event_type,
                   event_id=event_id, responds_to=responds_to, base_rev=base_rev, occurred_at=when,
                   recorded_at=now, actor_role=actor_role, actor_source=actor_source,
                   identity_status=identity_status, payload=payload)
@@ -431,11 +435,21 @@ KEY_FIELDS = {
 
 def _record_event_id(record, *, legacy_review=False, legacy_receipt=False):
     return event_key(record['task_id'], record['type'], record['responds_to'], record['actor_role'],
-                     record['payload'], legacy_review=legacy_review, legacy_receipt=legacy_receipt)
+                     record['payload'], schema_version=record['schema_version'],
+                     legacy_review=legacy_review, legacy_receipt=legacy_receipt)
 
 
-def event_key(task_id, event_type, responds_to, actor_role, payload, *, legacy_review=False, legacy_receipt=False):
-    key = dict(schema_version=SCHEMA_VERSION, task_id=task_id, type=event_type,
+def _event_schema(event_type, payload):
+    if event_type == 'acceptance_decided' and any(field in payload for field in ACCEPTANCE_FIELDS):
+        return CITED_ACCEPTANCE_VERSION
+    return SCHEMA_VERSION
+
+
+def event_key(task_id, event_type, responds_to, actor_role, payload, *, schema_version=None,
+              legacy_review=False, legacy_receipt=False):
+    if schema_version is None:
+        schema_version = _event_schema(event_type, payload)
+    key = dict(schema_version=schema_version, task_id=task_id, type=event_type,
                responds_to=responds_to)
     if event_type == 'delivery_submitted':
         key['items'] = sorted((r['item_id'], r['sha256']) for r in payload['artifact_refs'])
@@ -451,7 +465,11 @@ def event_key(task_id, event_type, responds_to, actor_role, payload, *, legacy_r
         if event_type == 'acceptance_decided':
             key['acceptor'] = actor_role
             if key['decision'] == 'returned':
-                key['unmet_criteria'] = payload['unmet_criteria']
+                key['unmet_criteria'] = payload.get('unmet_criteria', [])
+            if schema_version == CITED_ACCEPTANCE_VERSION:
+                for field in ACCEPTANCE_FIELDS:
+                    if field in payload:
+                        key[field] = payload[field]
     else:
         raise ValueError('unknown event type: ' + event_type)
     if event_type == 'review_recorded':
@@ -475,7 +493,9 @@ def _text(value, field):
     return value
 
 
-def _strings(value, field):
+def _strings(value, field, *, allow_empty=False):
+    if allow_empty and value == []:
+        return value
     if not isinstance(value, list) or not value:
         raise ValueError(field + ' must be a nonempty list')
     for item in value:
@@ -733,7 +753,49 @@ def _check_handoff_actions(events, event_type, responds_to, payload):
                          'external actions require requests and execution-session receipts')
 
 
-def _validate_acceptance(events, parent, actor, payload):
+def revision_criteria(events):
+    """Original assignment plus written rules carried forward by earlier returns."""
+    dispatch = _latest(events, 'task_dispatched')
+    criteria = list(dispatch['payload']['criteria']) if dispatch else []
+    for event in events:
+        if (event['type'] == 'acceptance_decided' and event['schema_version'] == CITED_ACCEPTANCE_VERSION
+                and event['payload']['decision'] == 'returned'):
+            for item in event['payload'].get('rule_violations', []):
+                if item['quote'] not in criteria:
+                    criteria.append(item['quote'])
+    return criteria
+
+
+def _check_rule_violations(project, items, criteria):
+    if not isinstance(items, list):
+        raise ValueError('rule_violations must be a list')
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {'finding', 'path', 'line', 'quote'}:
+            raise ValueError('a rule violation needs finding, path, line and quote; use suggestions without a source')
+        _text(item['finding'], 'finding')
+        ref = _text(item['path'], 'rule path')
+        quote = _text(item['quote'], 'rule quote')
+        line = item['line']
+        if type(line) is not int or line < 1:
+            raise ValueError('rule line must be a positive integer')
+        if quote in criteria:
+            raise ValueError('use unmet_criteria for an assigned condition')
+        # Read only from the project, including after resolving links. Keep the verified
+        # quote in the event so displaying a past return never depends on a live file.
+        try:
+            path = _rooted_path(project, ref, None)
+            with path.open(encoding='utf-8-sig') as source:
+                current = _rooted_path(project, ref, None)
+                if current != path or not os.path.samestat(os.fstat(source.fileno()), current.stat()):
+                    raise ValueError('rule source was replaced')
+                cited = next((text.strip() for number, text in enumerate(source, 1) if number == line), None)
+        except (OSError, UnicodeError) as exc:
+            raise ValueError('cannot read rule source: ' + ref) from exc
+        if cited != quote:
+            raise ValueError('rule quote not found at {}:{}'.format(ref, line))
+
+
+def _validate_acceptance(project, events, parent, actor, payload):
     _check_handoff_actions(events, 'acceptance_decided', parent['event_id'], payload)
     delivery = _open_delivery(events, parent['responds_to'])
     dispatch = _latest(events, 'task_dispatched')['payload']
@@ -750,15 +812,23 @@ def _validate_acceptance(events, parent, actor, payload):
                        and e['responds_to'] == delivery['event_id']), None)
         if not review or review['event_id'] != payload['review_id']:
             raise ValueError('review_id must identify the current review of this delivery')
+    _strings(payload.get('suggestions', []), 'suggestions', allow_empty=True)
+    unmet = _strings(payload.get('unmet_criteria', []), 'unmet_criteria', allow_empty=True)
+    violations = payload.get('rule_violations', [])
     if payload['decision'] == 'passed':
+        if unmet or violations != []:
+            raise ValueError('a pass cannot have unmet criteria or rule violations')
         if not review or review['payload']['verdict'] != 'passed':
             raise ValueError('acceptance requires a passing independent review of this delivery')
         if not review['payload'].get('provider'):
             raise ValueError('acceptance requires a review with the actual provider recorded')
     elif payload['decision'] == 'returned':
-        unmet = _strings(payload['unmet_criteria'], 'unmet_criteria')
-        if not set(unmet).issubset(dispatch['criteria']):
-            raise ValueError('unmet conditions must come from the dispatch criteria')
+        criteria = revision_criteria(events)
+        if not set(unmet).issubset(criteria):
+            raise ValueError('unmet conditions must come from the dispatch criteria or an earlier return')
+        _check_rule_violations(project, violations, criteria)
+        if not unmet and not violations:
+            raise ValueError('a return needs unmet criteria or a cited rule violation; suggestions cannot block')
     else:
         raise ValueError('decision must be passed or returned')
 
@@ -1012,7 +1082,7 @@ def validate_new(project, events, event_type, responds_to, actor_role, payload, 
     elif event_type == 'review_recorded':
         _validate_review(events, parent, actor_role, payload)
     elif event_type == 'acceptance_decided':
-        _validate_acceptance(events, parent, actor_role, payload)
+        _validate_acceptance(project, events, parent, actor_role, payload)
     elif event_type == 'approval_requested':
         _check_request_fields(payload)
         if parent['type'] == 'approval_requested':
@@ -1053,7 +1123,7 @@ COMMANDS = {
     'receive': ('delivery_received', 'receiver_role'),
     'review': ('review_recorded', 'checks, review_ref, reviewer, provider, verdict'),
     'accept': ('acceptance_decided', 'review_id, case_id, decision, reason, next_role, action, revision; '
-               'include unmet_criteria for a return'),
+               'unmet_criteria and/or rule_violations for a return; optional suggestions'),
     'request': ('approval_requested', 'case_id, request_id, subject_ref, action_class, question, options, '
                 'recommendation, reason, authorized_role, policy_ref, due_at, default_action'),
     'claim': ('handoff_claimed', 'handoff_id, receiver_role (optional action must match the assignment)'),
@@ -1076,6 +1146,8 @@ COMMAND_NOTES = {
               'criterion and result. Use passed or returned.',
     'accept': 'Respond to the receipt for the current submission. Use passed or returned. '
               'Freeze the evidence for this decision under its own case_id first. '
+              'For an omitted written rule give finding, project-relative path, 1-based line and the full '
+              'trimmed line as quote. A suggestion alone cannot return work. show lists revision_criteria. '
               'Allowed handoff actions: {}.'.format(', '.join(sorted(INTERNAL_ACTIONS))),
     'request': 'Freeze a separate case for a human decision about direction, external_commitment, '
                'spend or delete. Write one question and options of the form {choice, consequence, proceeds}. '
@@ -1174,6 +1246,7 @@ def show_task(project, task_id, roots=None):
     state = read_task(project, task_id)
     events = state['events']
     state['handoffs'] = handoffs(events)
+    state['revision_criteria'] = revision_criteria(events)
     artifacts = []
     relocated = {e['responds_to']: e['payload']['artifact_refs'] for e in events
                  if e['type'] == 'delivery_received' and 'artifact_refs' in e['payload']}

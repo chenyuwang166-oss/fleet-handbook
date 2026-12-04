@@ -29,6 +29,8 @@ python -X utf8 skills/fleet-chart/scripts/fleet_chart.py /path/to/my-project/fle
 
 交件重投保留原回应对象。交付项编号、原件和回单字节相同，改名后或验收后重投仍取回首次回执。带上每个原件的 `sha256` 和首次回执里的 `receipt_sha256`，即使文件已删除，也能取回该回执。退回后再交，回应那条退回事件，登记为新的一件，可重新签收。复核时用 `provider` 填写实际复核厂商。
 
+在 `unmet_criteria` 里只列本版已派但未达的条件。派单时已经生效、却没列进本版条件的成文规矩，每条单列入 `rule_violations`。用 `finding` 写明交付哪一处违反规矩，`path` 填项目内相对路径，`line` 填从 1 起的行号，`quote` 照抄规矩整行并去掉首尾空白。验收人核实所引决定记录的日期、适用范围和原意，程序核对文件和该行原文。没有适用成文规矩的看法记入 `suggestions`。只有建议不能退回。复核已过且只剩建议时，连同建议登记 `passed`。两类退回理由可各自成立，也可同次并列。保留首派条件和原审核。重交前，派单人把 `show` 的 `revision_criteria` 抄入修订任务书，复核人逐条核对。这份 `revision_criteria` 清单纳入核过出处的规矩原文，建议仍由作者选用。
+
 下一岗动作限 `archive`、`revise`、`reassign`、`review`、`prepare`（在项目内准备待人审的材料）、`hold`、`escalate`、`record`。内部调研等日常工作由验收人定，验收通过即可交下一岗签领。
 
 只有定方向（`direction`）、对外承诺（`external_commitment`）、花钱（`spend`）、删东西（`delete`）可以发请示。旧名 `external_send`、`send_email`、`push` 都归对外承诺。用 `action_class` 写明类别，`authorized_role` 填 `human`。`question` 直接问人要定的事，例如“这一期要把目标从调研扩大到制作样稿吗？” `options` 里每项写选项名 `choice`、具体后果 `consequence`，以及下一岗能否接着办的布尔值 `proceeds`。例如，“扩大目标”让下一岗制作样稿，“维持原目标”让下一岗整理调研报告，两项都填 `true`；“暂缓”让下一岗等新安排，填 `false`。`recommendation` 填所荐选项，`reason` 解释为什么推荐。验收理由另列在选项下方，标为“参考”。
