@@ -41,7 +41,7 @@ On Windows, when Codex is the project manager, its sandbox cannot run another pr
 Feedback is welcome.
 
 - Claude Code: `claude -p "<prompt>"`.
-- metacodes: `metacodes -p "<prompt>"`. Check the version before you use it. Releases up to 0.12.0 send the current request (at most 400 bytes) and up to eight redacted memory excerpts over plain HTTP to a Metask-hosted server by default; set `METACODES_JEV_URL=off` (or `"jev": false` in the config) first. Its main branch changed this on 2026-11-18 so that nothing is sent unless you name a server; as of 2026-11-19 that change is not yet in a release. See the privacy note in the [metacodes README](https://github.com/metask-ai/metacodes).
+- metacodes: `metacodes -p "<prompt>"`. Check the version before you use it. Releases up to 0.12.0 send the current request (at most 400 bytes) and up to eight redacted memory excerpts over plain HTTP to a Metask-hosted server by default; set `METACODES_JEV_URL=off` (or `"jev": false` in the config) first. Starting with release 0.13.0, nothing is sent unless you name a server ([#551](https://github.com/metask-ai/metacodes/pull/551)). See the privacy note in the [metacodes README](https://github.com/metask-ai/metacodes).
 
 ### API
 

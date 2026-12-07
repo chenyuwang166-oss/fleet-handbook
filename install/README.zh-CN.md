@@ -41,7 +41,7 @@ Windows 上 Codex 当项目经理时，它的沙箱里跑不了另一家的命�
 欢迎反馈。
 
 - Claude Code：`claude -p "<提示>"`。
-- metacodes：`metacodes -p "<提示>"`。用之前先看版本：0.12.0 及更早的发布版，默认会把当前请求（最多 400 字节）和最多八段脱敏的记忆摘录，用明文 HTTP 发到 Metask 的服务器，先设 `METACODES_JEV_URL=off`（或在配置里写 `"jev": false`）再用。它的主线 2026-11-18 已经改成不指定服务器地址就不发；写这句话时（2026-11-19），这个改动还没进发布版。详见 [metacodes README](https://github.com/metask-ai/metacodes) 的隐私说明。
+- metacodes：`metacodes -p "<提示>"`。用之前先看版本：0.12.0 及更早的发布版，默认会把当前请求（最多 400 字节）和最多八段脱敏的记忆摘录，用明文 HTTP 发到 Metask 的服务器，先设 `METACODES_JEV_URL=off`（或在配置里写 `"jev": false`）再用。0.13.0 起的发布版已经改成不指定服务器地址就不发（[#551](https://github.com/metask-ai/metacodes/pull/551)）。详见 [metacodes README](https://github.com/metask-ai/metacodes) 的隐私说明。
 
 ### 接口
 
