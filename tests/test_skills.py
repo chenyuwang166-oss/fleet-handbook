@@ -289,13 +289,18 @@ class SkillStructureTests(unittest.TestCase):
     def test_first_cli_assignment_checks_input_and_delivery_access(self):
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.md', "Before a command-line member's first assignment",
-            'read the inputs named in the brief', 'write a small test file in the delivery directory and then delete it',
-            'from its own environment', 'copy the inputs into a working directory it can read',
-            'fix write access', 'as blocked and exclude it from delivery failures')
+            "check access to the named inputs in that member's own environment within the brief's permissions",
+            'Have a read-only member return a short, permitted detail',
+            'On this read-only check, the member writes and deletes no files',
+            "Check the member's write access only if the brief requires the member to save files",
+            'the human has approved deleting that file',
+            'record a block, refer it to the human and do not switch members to bypass it',
+            'Exclude the block from delivery failures')
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.zh.md', '第一次给命令行成员派活前',
-            '在自己的环境里读一遍任务书点名的输入', '到交付目录写一个小文件试试，试完删掉它',
-            '把输入材料复制进它读得到的工作目录', '先解决交付目录的写权限', '记为卡住，不算交付失败')
+            '按任务书授权，在它自己的环境里核对它能否读取点名的输入', '只读成员在回复里交回一小段',
+            '这一步只读核对时，成员不写、不删文件', '只有本单需要成员落盘时才核对它的写入权限', '人已同意删除这次试件',
+            '缺本单必需的权限就记为卡住，交回给人定，不换成员绕过，不计交付失败')
 
     def test_cli_concurrency_uses_measured_timeouts_and_queues_assignments(self):
         self.assert_line_contains(
