@@ -63,7 +63,7 @@ Check whether another round is running and whether each task has already been di
 
 ### 1. Check running work
 
-For each task, check delivery files, the first-line completion status, completeness of content, the log tail and last modification time, then the host task or process state. **Exit code 0 can still accompany an interrupted result; receiving a file does not establish quality.**
+For each task, check delivery files, the completion status on the first line of the notes file, completeness of content, the log tail and last modification time, then the host task or process state. **Exit code 0 can still accompany an interrupted result; receiving a file does not establish quality.**
 
 | State | Evidence and next action |
 | --- | --- |

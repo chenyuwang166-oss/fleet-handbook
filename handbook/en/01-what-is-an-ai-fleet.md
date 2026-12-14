@@ -67,7 +67,7 @@ Once you have seen the chart, choose a decision you need to make now for the fir
 
 ## Draw the chart once the work has owners
 
-`fleet-setup` uses the [member roster template](../../skills/fleet-setup/templates/en/members.md) to create `fleet/members.md` in your project. In that file, record each role, its department, who it reports to, its assigned model, how to call that model, what the role does and who receives its work. Use [`fleet-chart`](../../skills/fleet-chart/SKILL.md) to draw the org chart from the roster and include the human. The project manager verifies the models and providers before the first assignment goes out, and asks you before testing each calling method.
+`fleet-setup` uses the [member roster template](../../skills/fleet-setup/templates/en/members.md) to create `fleet/members.md` in your project. In that file, record each role, its department, who it reports to, its assigned model, how to call that model, what the role does and which file path it delivers to (record the recipient in the task brief or handoff). Use [`fleet-chart`](../../skills/fleet-chart/SKILL.md) to draw the org chart from the roster and include the human. The project manager verifies the models and providers before the first assignment goes out, and asks you before testing each calling method.
 
 <img src="../../assets/chart-en.png" alt="AI fleet organization chart" width="640">
 

@@ -67,7 +67,7 @@ AI 舰队组织的自治：各岗位在授权内自己分工、互审，也能�
 
 ## 有了实际分工，再看组织图
 
-`fleet-setup` 照[成员名册模板](../../skills/fleet-setup/templates/zh/成员.md)填出项目里的 `fleet/成员.md`。在这份名册里写明岗位、部门、向谁汇报、由哪个模型承担、怎么调用、做什么、向谁交付。用 [`fleet-chart`](../../skills/fleet-chart/SKILL.md) 从名册画图，把人也画进去。派第一单前，再核实模型和厂商，经你同意后逐一测试调用方式。
+`fleet-setup` 照[成员名册模板](../../skills/fleet-setup/templates/zh/成员.md)填出项目里的 `fleet/成员.md`。在这份名册里写明岗位、部门、向谁汇报、由哪个模型承担、怎么调用、做什么、交付写进哪个文件（接手人写在任务书或交接里）。用 [`fleet-chart`](../../skills/fleet-chart/SKILL.md) 从名册画图，把人也画进去。派第一单前，再核实模型和厂商，经你同意后逐一测试调用方式。
 
 <img src="../../assets/chart-zh.png" alt="AI 舰队组织图" width="640">
 

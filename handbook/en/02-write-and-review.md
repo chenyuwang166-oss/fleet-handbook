@@ -14,7 +14,7 @@ Fill in the [task-brief template](../../skills/fleet-setup/templates/en/task-bri
 - Current state: available material, evidence locations and what has been verified.
 - Work: deliverable files, acceptance criteria, and when to report back or stop.
 - Boundaries: what may be read and changed, actions requiring authorization, and the risks and consequences of other choices.
-- Return: start with “Complete,” “Incomplete” or “Blocked: …”; distinguish observations, inferences and guesses, and include evidence, unfinished work and the next step.
+- Return: start the notes file with “Complete,” “Incomplete” or “Blocked: …”; distinguish observations, inferences and guesses, and include evidence, unfinished work and the next step.
 
 Keep this question at the end:
 
@@ -39,10 +39,10 @@ For parallel work, give each task its own brief and output files. Avoid simultan
 | Question | Evidence | Next action |
 |---|---|---|
 | Has the run completed? | Exit status, logs and timeout status | Investigate failures; read any output that exists |
-| Has the work been delivered? | The response exists, its first line states a status, and required files are present | Return missing items for completion; a status line cannot replace files |
+| Has the work been delivered? | The delivery file is nonempty and holds only the finished work, the notes file states a status on its first line, and required files are present | Return missing items for completion; a status line cannot replace files |
 | Does the result meet the standard? | Facts have sources, judgments have evidence, and independent review findings have been addressed | Close the task against the original acceptance criteria |
 
-A zero exit code answers one runtime check. “Complete” on the first line is the author's report. The project manager must open the response and logs before deciding whether it is ready for review.
+A zero exit code answers one runtime check. “Complete” on the first line of the notes file is the author's report. The project manager must open the deliverable, notes and logs before deciding whether it is ready for review.
 
 An empty file does not count as delivery.
 

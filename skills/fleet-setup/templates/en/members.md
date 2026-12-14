@@ -1,6 +1,6 @@
 # Member roster
 
-Create roles from real work. Use Model A and Model B as assignment placeholders until the reader supplies the models and their providers. Record verified invocation methods under “How to call”. A tool's name does not identify the model provider.
+Create roles from real work. Use Model A and Model B as assignment placeholders until the reader supplies the models and their providers. Record verified invocation methods under “How to call”. Under “Delivers to”, record the deliverable's file path rather than a person or role. A tool's name does not identify the model provider.
 
 | Role | Department | Reports to | Assigned | How to call | Does | Delivers to |
 |---|---|---|---|---|---|---|
