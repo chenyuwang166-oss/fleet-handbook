@@ -8,7 +8,7 @@ Create roles from real work. Use Model A and Model B as assignment placeholders 
 | Writer | Project team | Project manager | Model B | Reader to fill in and test | Return evidence-backed results against the brief | fleet/deliveries/draft.md |
 | Reviewer | Project team | Project manager | Model A | Reader to fill in and test | Read source materials and review the writer's delivery | fleet/deliveries/review.md |
 
-This is an unfilled skeleton. Dispatch work only after provider details are confirmed and invocation tests pass. The reviewer's provider must differ from the actual author's. If the project manager contributes to writing, choose an independent reviewer for that work too. All delivery paths above are relative to the project root; keep `fleet/deliveries/` unchanged.
+This is an unfilled skeleton. Dispatch work only after provider details are confirmed and invocation tests pass. With one provider, use current members for the work and peer check, and under independent review enter “Second provider not connected yet. Independent cross-provider review pending.” With two or more providers, the independent reviewer's provider must differ from the actual author's. With one provider, a peer checks any part the manager wrote, and independent review of that part stays pending. With two or more providers, the independent reviewer for that part must come from a provider other than the manager’s. Authors do not accept their own work. All delivery paths above are relative to the project root; keep `fleet/deliveries/` unchanged.
 
 ## Model assignment table
 

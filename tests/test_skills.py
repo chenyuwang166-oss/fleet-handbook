@@ -250,12 +250,12 @@ class SkillStructureTests(unittest.TestCase):
               'which table it came from', 'who owns something', 'to the original materials'),
              ('“Unsourced claim”', 'fail the item and return it to the author to fix'),
              '| The test log lists every platform named in the deliverable | Unsourced claim | Failed |',
-             'The reviewer checks the work against the source materials', 'task brief template’s “Unsourced claim” rule'),
+             'The peer and any independent reviewer check the work against the source materials', 'task brief template’s “Unsourced claim” rule'),
             ('zh/任务书.md', 'SKILL.zh.md', '审核人每单写一份报告',
              ('环境、平台、版本、数字', '数的是什么、去没去重、取自哪张表', '这是谁的', '逐条到原材料里找出处'),
              ('标“无出处”', '这项算不通过', '不替作者补'),
              '| 测试记录列出了交付里提到的每个平台 | 无出处 | 不通过 |',
-             '审稿人对照原始材料核查成品', '按任务书模板里的“无出处”一项处理'),
+             '都要对照原始材料核查成品', '按任务书模板里的“无出处”一项处理'),
         ):
             path = ROOT / 'skills/fleet-setup/templates' / brief
             self.assert_line_contains(path, review, *claims, *decision)
@@ -301,6 +301,30 @@ class SkillStructureTests(unittest.TestCase):
             '按任务书授权，在它自己的环境里核对它能否读取点名的输入', '只读成员在回复里交回一小段',
             '这一步只读核对时，成员不写、不删文件', '只有本单需要成员落盘时才核对它的写入权限', '人已同意删除这次试件',
             '缺本单必需的权限就记为卡住，交回给人定，不换成员绕过，不计交付失败')
+
+    def test_single_provider_first_assignment_records_cross_review_as_pending(self):
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.md', 'Before dispatch, the project manager uses the roster',
+            'name the author, a peer to check the work against the brief',
+            'With one provider, deliver the work and record in the handoff that independent cross-provider review is pending',
+            'A same-provider check cannot count as a pass on that review')
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.md', 'Use the delivery filename specified in the brief',
+            'Have a peer check it.', 'keep the author’s notes first, unchanged and in one piece')
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.md', 'For parallel work, give each member',
+            'A manager who did no writing can do the peer check',
+            'With one provider, deliver the work and record independent cross-provider review in the handoff as pending',
+            'decide whether to close the task while independent review is still pending')
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.zh.md', '派单前，项目经理按名册和任务书指定作者',
+            '按任务书核对成品的同伴', '只有一家时，照常交件，在交接中写明跨厂商独审未做、列为待办', '同厂核对不能报独审通过')
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.zh.md', '成品文件名按任务书来',
+            '再请同伴核对', '作者的说明原样放在最前、连成一段，不改不拆')
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.zh.md', '需要并行时，给各成员独立的输入任务书',
+            '未参与撰写的经理也可以做同伴核对', '同厂核对不能报独审通过', '在独审待办的情况下按验收条件决定是否收口')
 
     def test_cli_concurrency_uses_measured_timeouts_and_queues_assignments(self):
         self.assert_line_contains(
