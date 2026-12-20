@@ -308,7 +308,8 @@ class SkillStructureTests(unittest.TestCase):
             'name the author, a peer to check the work against the brief',
             'With one provider, deliver the work and record in the handoff that independent cross-provider review is pending',
             'A same-provider check cannot count as a pass on that review',
-            'beyond the authority of the role named to resolve disagreements')
+            'If a decision falls outside the authority of the role named to resolve disagreements',
+            'the project manager routes it through the project')
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.md', 'Use the delivery filename specified in the brief',
             'Have a peer check it.', 'keep the author’s notes first, unchanged and in one piece')
@@ -316,7 +317,7 @@ class SkillStructureTests(unittest.TestCase):
             'skills/fleet-dispatch/SKILL.md', 'For parallel work, give each member',
             'On every task, a manager who did no writing can do the peer check',
             'With one provider, deliver the work and record independent cross-provider review in the handoff as pending',
-            'Whether or not the work is parallel, the same rules apply to closing the task.',
+            'Whether or not the work is parallel, the same closing rules apply.',
             'decide whether to close the task while independent review is still pending')
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.zh.md', '派单前，项目经理按名册和任务书指定作者',
