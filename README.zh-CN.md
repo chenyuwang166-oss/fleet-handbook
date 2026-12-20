@@ -4,9 +4,9 @@
 
 元任务实验室（MeTask AI Lab）出品。[我们是谁，怎么联系](#我们是谁)
 
-**一个 AI 舰队组织，训出了全球第二的开源决策模型。开源的不止是模型，还有这个组织本身。** 它边做事，边改写自己的分工和规矩，像代码一样迭代。这本手册就是它的源码。
+**一个 AI 舰队组织，训出了 JevBench 首期开源权重榜第 2 的决策模型。开源的不止是模型，还有这个组织本身。** 它边做事，边改写自己的分工和规矩，像代码一样迭代。这本手册就是它的源码。
 
-这支舰队训出的结构化决策模型，据公开的第三方决策模型评测榜 JevBench，截至 2026 年 11 月 19 日，在 243 个开源权重系统中能力分排第 2¹。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [查 JevBench 开源榜](https://benchmarkheaven.com/jev-models)
+据公开的第三方决策模型评测榜 JevBench，截至 2026 年 12 月 20 日，在其首个评测周期的排名中，这支舰队训出的结构化决策模型在 251 个参与排名的开源权重系统中能力分排第 2¹。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [查 JevBench 模型评测页](https://benchmarkheaven.com/jev-models/metadecision-31b-rain)
 
 JevBench 是公开的决策模型评测榜，测的是有明确类型的决定：系统拿到应用当前的状态和一组限定好的判断标准，交回结构化的答案，在支持的情况下还给出概率。开源权重和 API 模型分开排，成本和延迟都在上限内的系统才进能力分排名。
 
@@ -144,15 +144,15 @@ python "$HOME/fleet-handbook/install.py" --lang zh --host all --project .
 
 ## 名次的出处和口径
 
-第 2 名出自 JevBench [开源榜](https://benchmarkheaven.com/jev-models)的能力分排名，截至 2026 年 11 月 19 日。名次随榜单更新变化，以榜单页为准。下面的比较还用到另一块 [API 榜](https://benchmarkheaven.com/jev-models/api)。参评用的服务包也公开：[GitHub](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)。
+截至 2026 年 12 月 20 日，在 JevBench 首个评测周期的排名中，该模型的能力分在开源权重榜排第 2。以[模型评测页](https://benchmarkheaven.com/jev-models/metadecision-31b-rain)为准。下面的比较以该评测周期为范围，还用到另一块 [API 榜](https://benchmarkheaven.com/jev-models/api)。参评用的服务包也公开：[GitHub](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)。
 
-¹ 指 MetaDecision 的 31B 版本：据 JevBench，截至 2026 年 11 月 19 日，在开源权重榜上成本和延迟都达标的 243 个系统里，能力分排第 2。模型在开源基础模型上训练，底座和训练方式见[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain)。口径和对比：
+¹ 指 MetaDecision 的 31B 版本：据 JevBench，截至 2026 年 12 月 20 日，在其首个评测周期的排名中，该版本在 251 个成本和延迟都达标、参与排名的开源权重系统里能力分排第 2。模型在开源基础模型上训练，底座和训练方式见[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain)。口径和对比：
 
-- 榜单分开源权重榜和 API 榜，共 315 个参与排名的系统，其中开源榜 261 个；能力分排名只收成本和延迟都在上限以内的，开源榜里有 243 个。
-- 它排在 Perplexity、H2O.ai、StartLux 等团队的开源决策模型前面。
+- 榜单分开源权重榜和 API 榜，首个评测周期共 325 个参与排名的系统，其中 251 个是参与排名的开源权重系统；能力分排名只收成本和延迟都在上限以内的系统。
+- 在 JevBench 首个评测周期的开源权重榜上，该模型排在 Perplexity、H2O.ai、StartLux 等团队的开源决策模型前面。
 - 能力分比谷歌的 Gemini Decision 1、微软的 Microsoft-Decision-1（两个都在 API 榜上）高出 12% 以上，比榜单的参照模型、TypeSafe AI 的闭源模型 Jev 1.14.0 高 17.7%。
 - 榜单 10 月下旬收紧了规则：单题超过 10 秒算答错，成本按 GPU 时间计。
-- 榜单：https://benchmarkheaven.com/jev-models
+- 模型评测页：https://benchmarkheaven.com/jev-models/metadecision-31b-rain
 
 ## 我们是谁
 
@@ -160,7 +160,7 @@ python "$HOME/fleet-handbook/install.py" --lang zh --host all --project .
 
 - **metacodes**：开源的 Agent 运行框架。<https://github.com/metask-ai/metacodes>
 - **MetaCode**：编程开发工具。我们实测时，另一家厂商的模型是经它调用的。<https://www.metask-ai.com>
-- **MetaDecision**：结构化决策模型，就是上面那个截至 11 月 19 日能力分排第 2 的模型。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [服务包（GitHub）](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)
+- **MetaDecision**：结构化决策模型，就是上面提到的模型。截至 2026 年 12 月 20 日，在 JevBench 首个评测周期的排名中，它的能力分在开源权重榜排第 2。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [服务包（GitHub）](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)
 - **AI 舰队手册**：这个 AI 舰队组织把自己的分工和规矩写进了这个仓库。
 
 这支舰队的碳基成员：王晨雨（Rain）｜清华经管商业模式创新研究中心产业学者，元任务实验室联合创始人。
