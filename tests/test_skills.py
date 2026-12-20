@@ -307,24 +307,28 @@ class SkillStructureTests(unittest.TestCase):
             'skills/fleet-dispatch/SKILL.md', 'Before dispatch, the project manager uses the roster',
             'name the author, a peer to check the work against the brief',
             'With one provider, deliver the work and record in the handoff that independent cross-provider review is pending',
-            'A same-provider check cannot count as a pass on that review')
+            'A same-provider check cannot count as a pass on that review',
+            'beyond the authority of the role named to resolve disagreements')
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.md', 'Use the delivery filename specified in the brief',
             'Have a peer check it.', 'keep the author’s notes first, unchanged and in one piece')
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.md', 'For parallel work, give each member',
-            'A manager who did no writing can do the peer check',
+            'On every task, a manager who did no writing can do the peer check',
             'With one provider, deliver the work and record independent cross-provider review in the handoff as pending',
+            'Whether or not the work is parallel, the same rules apply to closing the task.',
             'decide whether to close the task while independent review is still pending')
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.zh.md', '派单前，项目经理按名册和任务书指定作者',
-            '按任务书核对成品的同伴', '只有一家时，照常交件，在交接中写明跨厂商独审未做、列为待办', '同厂核对不能报独审通过')
+            '按任务书核对成品的同伴', '只有一家时，照常交件，在交接中写明跨厂商独审未做、列为待办', '同厂核对不能报独审通过',
+            '若分歧超出指定裁定岗位的权限')
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.zh.md', '成品文件名按任务书来',
             '再请同伴核对', '作者的说明原样放在最前、连成一段，不改不拆')
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.zh.md', '需要并行时，给各成员独立的输入任务书',
-            '未参与撰写的经理也可以做同伴核对', '同厂核对不能报独审通过', '在独审待办的情况下按验收条件决定是否收口')
+            '对任何任务，未参与撰写的经理都可以做同伴核对', '同厂核对不能报独审通过', '无论任务是否并行，收口规则都一样',
+            '在独审待办的情况下按验收条件决定是否收口')
 
     def test_cli_concurrency_uses_measured_timeouts_and_queues_assignments(self):
         self.assert_line_contains(
