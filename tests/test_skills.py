@@ -331,6 +331,85 @@ class SkillStructureTests(unittest.TestCase):
             '对任何任务，未参与撰写的经理都可以做同伴核对', '同厂核对不能报独审通过', '无论任务是否并行，收口规则都一样',
             '在独审待办的情况下按验收条件决定是否收口')
 
+    def test_dispatch_optional_review_chain(self):
+        en = 'skills/fleet-dispatch/SKILL.md'
+        zh = 'skills/fleet-dispatch/SKILL.zh.md'
+        self.assert_line_contains(en, '## An optional review chain')
+        self.assert_line_contains(zh, '## 验收链（可选）')
+        self.assert_line_contains(
+            en, 'the project manager can attach a checklist to the brief',
+            'Turn each acceptance criterion in the brief into a question',
+            'the reviewer can answer from the source materials and the deliverable',
+            'Set the maximum number of reviews before dispatch',
+            'In our fleet, we allow at most two reviews',
+            'The first review counts toward that limit')
+        self.assert_line_contains(
+            zh, '项目经理可以随任务书附一份验收清单', '把任务书里的每条验收标准写成一个验收人能凭原始材料和交付回答的问题', '派单前先定好最多验几次',
+            '我们最多验两次，首验算一次')
+        self.assert_line_contains(
+            en, 'Use a reviewer who took no part in writing the deliverable',
+            'whose reasoning level is at least as high as the author’s',
+            'After the author delivers the work and before the acceptance decision',
+            'the project manager opens the deliverable, notes and logs',
+            'to check whether the work is ready for review',
+            'If it is, the manager or a program acting on the manager’s behalf',
+            'starts a new session for the reviewer named in the brief')
+        self.assert_line_contains(
+            zh, '选一位没参与写作、推理档位不低于作者的验收人', '作者交回后、决定收不收之前，项目经理先打开成品、说明和日志，看能不能送验',
+            '能送验，就由项目经理或代他调用的程序为任务书指定的验收人开一个新会话')
+        self.assert_line_contains(
+            en, 'Do not resume earlier conversations or pass them on to the reviewer',
+            'Give the reviewer the brief, checklist, original source materials and deliverable',
+            'If the tool supports it, turn off cross-session memory for this review',
+            'If you cannot verify that memory is isolated, do not describe this review as memory-free')
+        self.assert_line_contains(
+            zh, '不要续接以前的对话，也不要把它转交给验收人', '把任务书、清单、原始材料和交付交给验收人', '工具支持时，为这次验收关掉跨会话记忆',
+            '确认不了记忆已经隔开，就不要说这次验收不带记忆')
+        self.assert_line_contains(
+            en, 'reads the original source materials and the deliverable to check each item',
+            'The author’s self-assessment alone is not enough',
+            'For any claim the reviewer cannot trace',
+            'follow the task brief template’s “Unsourced claim” rule. That item does not pass')
+        self.assert_line_contains(
+            zh, '读原始材料和交付，照清单逐项核对，不只读作者的自评', '找不到出处的说法，照任务书模板里的“无出处”一项处理，这项不通过')
+        self.assert_line_contains(
+            en, 'The provider rules above still determine what this review counts as',
+            'the reviewer and the actual author use the same provider',
+            'the review counts only as a peer check, even in a fresh session',
+            'It cannot count as a pass on independent review',
+            'With one provider, deliver the work and record independent cross-provider review as pending in the handoff',
+            'With multiple providers, keep the peer check and assign independent review',
+            'to a member whose provider differs from the actual author’s',
+            'Members do not call another provider’s model themselves',
+            'When another provider is needed, the project manager dispatches the work or a program calls the model',
+            'For any part the manager wrote, the independent reviewer’s provider must also differ from the manager’s')
+        self.assert_line_contains(
+            zh, '这次验收算什么，仍按上面的厂商规则定', '验收人跟实际作者同厂也只算同伴核对，不能报独审通过', '只有一家时，照常交件，在交接中写明跨厂商独审未做、列为待办',
+            '有多家时，照常做同伴核对，另派与实际作者厂商不同的成员独审', '成员不自己调别家的模型', '要用别家，由项目经理派，或由程序调',
+            '经理写的部分，独审人跟经理也要不同厂')
+        self.assert_line_contains(
+            en, 'If an item fails, cite the unmet criterion and the evidence in the review report',
+            'then return the deliverable and the report to the author',
+            'If the limit allows another review, the original reviewer rechecks the revision against the same checklist',
+            'When the review limit is reached, stop the chain',
+            'list any unresolved items and do not schedule another review',
+            'If disagreement remains, the project manager sends both sides’ evidence',
+            'and the manager’s own recommendation to the role named to resolve disagreements')
+        self.assert_line_contains(
+            zh, '有一项没过，就在验收报告里写明哪条标准没过、依据在哪，把交付连同报告退给作者', '上限还允许再验时，原验收人照原清单复验修订稿',
+            '到了验收次数上限就停，列明没解决的项，不再安排复验', '仍有分歧时，项目经理把双方的依据和自己的建议交给裁定分歧的岗位')
+        self.assert_line_contains(
+            en, 'At the end, give the project manager a one-page summary',
+            'listing the result for each item, the supporting evidence and any open questions',
+            'The reviewer advises the project manager',
+            'The project manager uses the original acceptance criteria to decide whether to accept the work',
+            'If the manager helped write the work, that decision falls to someone who took no part in writing it',
+            'either a member or the human', 'The manager then considers that decision',
+            'follows the closing rules above to decide whether to close the task')
+        self.assert_line_contains(
+            zh, '交给项目经理一页结论，列明逐项结果、依据和待定的问题', '验收人给项目经理意见', '项目经理照原来的验收标准决定收不收',
+            '经理若参与了写作，就由一位没参与写作的成员或人决定收不收', '经理再根据这个决定，按上面的收口规则决定是否收口')
+
     def test_cli_concurrency_uses_measured_timeouts_and_queues_assignments(self):
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.md', 'Set the timeout for the task',
