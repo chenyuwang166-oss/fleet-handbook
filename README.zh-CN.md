@@ -148,7 +148,7 @@ python "$HOME/fleet-handbook/install.py" --lang zh --host all --project .
 
 ¹ 指 MetaDecision 的 31B 版本：据 JevBench，截至 2026 年 12 月 20 日，在其首个评测周期的排名中，该版本在 251 个成本和延迟都达标、参与排名的开源权重系统里能力分排第 2。模型在开源基础模型上训练，底座和训练方式见[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain)。口径和对比：
 
-- 榜单分开源权重榜和 API 榜，首个评测周期共 325 个参与排名的系统，其中 251 个是参与排名的开源权重系统；能力分排名只收成本和延迟都在上限以内的系统。
+- 榜单分开源权重榜和 API 榜，首个评测周期共 325 个参与排名的系统，其中 251 个是成本和延迟都达标、参与排名的开源权重系统；能力分排名只收成本和延迟都在上限以内的系统。
 - 在 JevBench 首个评测周期的开源权重榜上，该模型排在 Perplexity、H2O.ai、StartLux 等团队的开源决策模型前面。
 - 能力分比谷歌的 Gemini Decision 1、微软的 Microsoft-Decision-1（两个都在 API 榜上）高出 12% 以上，比榜单的参照模型、TypeSafe AI 的闭源模型 Jev 1.14.0 高 17.7%。
 - 榜单 10 月下旬收紧了规则：单题超过 10 秒算答错，成本按 GPU 时间计。
