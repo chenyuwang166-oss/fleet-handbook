@@ -10,7 +10,7 @@ By MeTask AI Lab. [Who we are and how to reach us](#who-we-are)
 
 This organization rewrites its own roles and rules as it works, iterating like code. This handbook is its source code: the roles, rules and skills our fleet runs on.
 
-As of December 20, 2026, that #2 is its Capability Score rank on the open-weights board in JevBench's Pool Epoch 1 (Oct–Nov 2026) ranking.¹ JevBench is a public third-party leaderboard for decision models. [Model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [JevBench model evaluation](https://benchmarkheaven.com/jev-models/metadecision-31b-rain)
+As of December 20, 2026, that #2 is its Capability Score rank on the open-weights board in JevBench's Pool Epoch 1 (Oct–Nov 2026) ranking.¹ JevBench is a public third-party leaderboard for decision models. [Model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [JevBench Pool Epoch 1 ranking](https://benchmarkheaven.com/jev-models/v1.8.34)
 
 JevBench is a public leaderboard for decision models. It tests decisions of a defined type: a system gets the current state of an application and a limited set of criteria, and returns a structured answer and, where supported, probabilities. It ranks open-weights and API models separately, and only systems within its cost and latency limits enter the capability ranking.
 
@@ -146,7 +146,7 @@ Each principle comes with matching skills and chapters. In each line, both sides
 
 ## The ranking: source and scope
 
-As of December 20, 2026, it ranks #2 by Capability Score on the open-weights board in JevBench's Pool Epoch 1 (Oct–Nov 2026) ranking. The [model evaluation page](https://benchmarkheaven.com/jev-models/metadecision-31b-rain) is the reference. The comparisons below are for that ranking and also use the separate [API board](https://benchmarkheaven.com/jev-models/api). The service package used for the evaluation is public too: [GitHub](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain).
+As of December 20, 2026, it ranks #2 by Capability Score on the open-weights board in JevBench's Pool Epoch 1 (Oct–Nov 2026) ranking. The [Pool Epoch 1 ranking](https://benchmarkheaven.com/jev-models/v1.8.34) is the reference. The comparisons below are for that ranking and also use the separate [API board](https://benchmarkheaven.com/jev-models/api). The service package used for the evaluation is public too: [GitHub](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain).
 
 ¹ As of December 20, 2026, MetaDecision 31B ranks second by Capability Score in JevBench's Pool Epoch 1 (Oct–Nov 2026) ranking among the 251 ranked open-weights systems within the leaderboard's cost and latency caps. The model is trained on top of an open base model; the base and training method are on the [model card](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain). Scope and comparisons:
 
@@ -154,7 +154,7 @@ As of December 20, 2026, it ranks #2 by Capability Score on the open-weights boa
 - In JevBench's Pool Epoch 1 (Oct–Nov 2026) ranking, MetaDecision 31B ranks ahead of the decision models from Perplexity, H2O.ai, StartLux and other teams.
 - Its Capability Score is more than 12% higher than Google's Gemini Decision 1 and Microsoft's Microsoft-Decision-1, both on the API board. MetaDecision scored 17.7% higher than the leaderboard’s closed reference model, TypeSafe AI’s Jev 1.14.0.
 - The leaderboard tightened its rules in late October: a decision that takes longer than 10 seconds counts as wrong, and cost is measured by GPU time.
-- Model evaluation: https://benchmarkheaven.com/jev-models/metadecision-31b-rain
+- Pool Epoch 1 ranking: https://benchmarkheaven.com/jev-models/v1.8.34
 
 ## Who we are
 

@@ -6,7 +6,7 @@
 
 **一个 AI 舰队组织，训出了 JevBench 首期开源权重榜第 2 的决策模型。开源的不止是模型，还有这个组织本身。** 它边做事，边改写自己的分工和规矩，像代码一样迭代。这本手册就是它的源码。
 
-据公开的第三方决策模型评测榜 JevBench，截至 2026 年 12 月 20 日，在其首个评测周期的排名中，这支舰队训出的结构化决策模型在 251 个参与排名的开源权重系统中能力分排第 2¹。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [查 JevBench 模型评测页](https://benchmarkheaven.com/jev-models/metadecision-31b-rain)
+据公开的第三方决策模型评测榜 JevBench，截至 2026 年 12 月 20 日，在其首个评测周期的排名中，这支舰队训出的结构化决策模型在 251 个参与排名的开源权重系统中能力分排第 2¹。[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain) · [查 JevBench 首个评测周期排名](https://benchmarkheaven.com/jev-models/v1.8.34)
 
 JevBench 是公开的决策模型评测榜，测的是有明确类型的决定：系统拿到应用当前的状态和一组限定好的判断标准，交回结构化的答案，在支持的情况下还给出概率。开源权重和 API 模型分开排，成本和延迟都在上限内的系统才进能力分排名。
 
@@ -144,7 +144,7 @@ python "$HOME/fleet-handbook/install.py" --lang zh --host all --project .
 
 ## 名次的出处和口径
 
-截至 2026 年 12 月 20 日，在 JevBench 首个评测周期的排名中，该模型的能力分在开源权重榜排第 2。以[模型评测页](https://benchmarkheaven.com/jev-models/metadecision-31b-rain)为准。下面的比较以该评测周期为范围，还用到另一块 [API 榜](https://benchmarkheaven.com/jev-models/api)。参评用的服务包也公开：[GitHub](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)。
+截至 2026 年 12 月 20 日，在 JevBench 首个评测周期的排名中，该模型的能力分在开源权重榜排第 2。以[首个评测周期排名](https://benchmarkheaven.com/jev-models/v1.8.34)为准。下面的比较以该评测周期为范围，还用到另一块 [API 榜](https://benchmarkheaven.com/jev-models/api)。参评用的服务包也公开：[GitHub](https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain)。
 
 ¹ 指 MetaDecision 的 31B 版本：据 JevBench，截至 2026 年 12 月 20 日，在其首个评测周期的排名中，该版本在 251 个成本和延迟都达标、参与排名的开源权重系统里能力分排第 2。模型在开源基础模型上训练，底座和训练方式见[模型卡](https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain)。口径和对比：
 
@@ -152,7 +152,7 @@ python "$HOME/fleet-handbook/install.py" --lang zh --host all --project .
 - 在 JevBench 首个评测周期的开源权重榜上，该模型排在 Perplexity、H2O.ai、StartLux 等团队的开源决策模型前面。
 - 能力分比谷歌的 Gemini Decision 1、微软的 Microsoft-Decision-1（两个都在 API 榜上）高出 12% 以上，比榜单的参照模型、TypeSafe AI 的闭源模型 Jev 1.14.0 高 17.7%。
 - 榜单 10 月下旬收紧了规则：单题超过 10 秒算答错，成本按 GPU 时间计。
-- 模型评测页：https://benchmarkheaven.com/jev-models/metadecision-31b-rain
+- 首个评测周期排名：https://benchmarkheaven.com/jev-models/v1.8.34
 
 ## 我们是谁
 
