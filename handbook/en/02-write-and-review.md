@@ -32,6 +32,8 @@ To see what a reviewer actually checked before reporting “no issues,” we tur
 
 ![Separate writing from review](../../assets/review-en.png)
 
+A reviewer with read-only access can see a button in a screenshot but may have no way to tell where it leads. Along with the original files, you can provide a side-by-side list of the old and new versions that shows each button’s page, the control to click and its destination.
+
 A headless call sends the brief directly to the member and saves the reply to a file. Close input, set a timeout, and keep the response separate from runtime logs. Use a new filename for each task and preserve earlier outputs. Use the skill's controlled execution examples with verified call instructions. If an action requires the human's involvement and no one responds, stop and report back.
 
 For parallel work, give each task its own brief and output files. Avoid simultaneous changes to the same file. Collect the deliverables after all calls in the batch have ended. After a timeout, verify that the process has actually stopped; end the session only after its running tasks have ended.
@@ -45,6 +47,8 @@ For parallel work, give each task its own brief and output files. Avoid simultan
 | Does the result meet the standard? | Facts have sources, judgments have evidence, and independent review findings have been addressed | Close the task against the original acceptance criteria |
 
 A zero exit code answers one runtime check. “Complete” on the first line of the notes file is the author's report. The project manager must open the deliverable, notes and logs before deciding whether it is ready for review.
+
+If a deliverable is missing after a headless call, you can check the log for a denied directory listing, or for a file write that was denied or skipped for lack of permission. This is worth checking even if the exit code is zero or a step is marked complete. If the member lacks a required permission, the project manager hands the decision back to the human and does not switch members to get around the restriction.
 
 An empty file does not count as delivery.
 

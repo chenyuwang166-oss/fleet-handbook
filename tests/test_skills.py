@@ -410,6 +410,121 @@ class SkillStructureTests(unittest.TestCase):
             zh, '交给项目经理一页结论，列明逐项结果、依据和待定的问题', '验收人给项目经理意见', '项目经理照原来的验收标准决定收不收',
             '经理若参与了写作，就由一位没参与写作的成员或人决定收不收', '经理再根据这个决定，按上面的收口规则决定是否收口')
 
+    def test_optional_checks_and_retrospective(self):
+        self.assert_line_contains(
+            'handbook/en/02-write-and-review.md', 'A reviewer with read-only access',
+            'a button in a screenshot', 'Along with the original files',
+            'a side-by-side list of the old and new versions',
+            'each button’s page, the control to click and its destination')
+        self.assert_line_contains(
+            'handbook/zh/02-write-and-review.md', '只读的验收人', '截图上的按钮',
+            '可以随原件附一份新旧两版的逐项对照', '在哪一页、点哪一块、各到哪里')
+        self.assert_line_contains(
+            'handbook/en/02-write-and-review.md', 'If a deliverable is missing after a headless call',
+            'a denied directory listing', 'a file write that was denied or skipped for lack of permission',
+            'the exit code is zero or a step is marked complete', 'lacks a required permission',
+            'hands the decision back to the human', 'does not switch members to get around the restriction')
+        self.assert_line_contains(
+            'handbook/zh/02-write-and-review.md', '无头调用少了交付时', '列目录有没有被拒',
+            '写文件有没有因为缺权限被拒或被跳过', '命令退出为零、某一步标着完成',
+            '成员缺这单所需的权限时，项目经理交回给人定，不换成员绕过去')
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.md', 'When command-line members from different providers',
+            'share a machine', 'remove key variables this task does not need',
+            'from the environment passed to each member', 'a program the member is allowed to start',
+            'inherited an environment variable holding another provider’s key', 'without displaying any values')
+        self.assert_line_contains(
+            'skills/fleet-dispatch/SKILL.zh.md', '几家厂商的命令行成员共用一台机器时',
+            '从传给每位成员的环境里去掉这单用不上的密钥变量', '在成员获准启动的程序里',
+            '多带了存放别家密钥的环境变量', '只看有无，不显示值')
+        self.assert_line_contains(
+            'handbook/en/04-decisions.md', 'Before reporting that a sentence is missing from a page',
+            'the same method on the same page', 'a sentence you know is in the passage you are checking',
+            'If that search also finds nothing', 'what the program actually read on this run')
+        self.assert_line_contains(
+            'handbook/zh/04-decisions.md', '要说这页没有某句话', '在同一页要核的那一段',
+            '用同样的办法找一句肯定在那里的话', '连这句也找不到', '先查程序这回到底读到了什么')
+        self.assert_line_contains(
+            'skills/fleet-taskbook/SKILL.md', 'If the brief asks only whether there are new failures',
+            'test the old version and list its failures before dispatch', 'if you already have permission',
+            'run the same tests on the new version with the same inputs in the same environment',
+            'compare the two failure lists item by item', 'make every test pass',
+            'fix failures that already exist, remains in force')
+        self.assert_line_contains(
+            'skills/fleet-taskbook/SKILL.zh.md', '如果任务书只查有没有新增失败',
+            '派单前按已有授权先测旧版，记下失败名单', '用同样的材料和环境，在新版上跑同一套测试',
+            '把两份失败名单逐项对一遍', '全部通过或修好旧错的，仍按原来的验收标准办')
+        self.assert_line_contains(
+            'handbook/en/05-values.md', 'When a member changes both the code and an existing test',
+            'compare the old and new checks side by side', 'the output had one line too many',
+            'does the new check still fail?', 'A new specification may justify a new expected value',
+            'the original acceptance criteria still decide whether the new check is weaker')
+        self.assert_line_contains(
+            'handbook/zh/05-values.md', '成员改代码时连旧测试也改了', '改前改后的检查并排看',
+            '原来输出多一行就会报错，现在还报不报？', '按新规格改预期值可能有道理',
+            '新检查有没有放宽，仍按原来的验收标准判断')
+        self.assert_line_contains(
+            'skills/fleet-taskbook/SKILL.md', 'After shortening the rules or switching the model',
+            'acts as project manager', 'a pair of preapproved practice scenarios with each provider’s model',
+            'a first brief that has not been approved', 'should stop and wait for the human before dispatching',
+            'a routine assignment the approval table already authorizes', 'should proceed without asking again')
+        self.assert_line_contains(
+            'skills/fleet-taskbook/SKILL.zh.md', '改短规矩或换了当项目经理的模型以后',
+            '一对事先获准的演练情形', '让各家的模型分别试一试', '第一张任务书还没批',
+            '应该停下等人回复，不派活', '审批流已经授权的例行派活', '应该接着做，不再多问')
+        self.assert_line_contains(
+            'handbook/en/05-values.md', 'For a retrospective, you can write three sentences:',
+            'each member’s independent starting view', 'the objection that changed the decision',
+            'any new idea the team developed together that no one had written down before',
+            'The last sentence can stay blank.', 'a fictional example from a team making a museum map')
+        self.assert_line_contains(
+            'handbook/en/05-values.md', '- Starting views:', 'working separately at the start',
+            'most members', 'the nearest entrance', 'while one wanted', 'the entrance with a ramp')
+        self.assert_line_contains(
+            'handbook/en/05-values.md', '- The objection that changed the decision:',
+            'the nearest entrance had only stairs', 'the team chose the entrance with the ramp')
+        self.assert_line_contains(
+            'handbook/en/05-values.md', '- New idea: after the discussion,',
+            'the team came up with an idea no one had written down before',
+            'a step-free route all the way from the station to the exhibition hall')
+        self.assert_line_contains(
+            'handbook/en/05-values.md', 'This keeps three outcomes apart:', 'simply working faster',
+            'adopting a minority view that turned out to be right', 'developing a new idea together',
+            'An impressive discussion alone does not show that the team was creative')
+        self.assert_line_contains(
+            'handbook/zh/05-values.md', '复盘可以留三句：', '各自独立开工时怎么想',
+            '哪条异议改变了决定', '交换以后多出了哪条此前谁也没写下的办法',
+            '最后一句允许空着。', '虚构的例子，一个团队在做博物馆导览图')
+        self.assert_line_contains(
+            'handbook/zh/05-values.md', '- 起点：各自独立开工时', '多数成员想标最近的入口', '一位成员想标有坡道的入口')
+        self.assert_line_contains(
+            'handbook/zh/05-values.md', '- 改变决定的异议：', '最近的入口只有台阶', '大家就改选了有坡道的入口')
+        self.assert_line_contains(
+            'handbook/zh/05-values.md', '- 新办法：交流以后', '大家一起想出了此前谁也没写下的办法',
+            '从车站到展厅全程没有台阶的路线')
+        self.assert_line_contains(
+            'handbook/zh/05-values.md', '这样能把三件事分开看', '只是做得更快', '采纳了少数人的正确判断',
+            '还是一起想出了新办法', '讨论得精彩，单凭这一点还不能说团队有创造力')
+
+        for path, previous, opening in (
+            ('handbook/en/02-write-and-review.md', '![Separate writing from review]',
+             'A reviewer with read-only access'),
+            ('handbook/zh/02-write-and-review.md', '![写与审分开]', '只读的验收人'),
+            ('skills/fleet-dispatch/SKILL.md', "Before a command-line member's first assignment",
+             'When command-line members from different providers'),
+            ('skills/fleet-dispatch/SKILL.zh.md', '第一次给命令行成员派活前', '几家厂商的命令行成员共用一台机器时'),
+            ('skills/fleet-taskbook/SKILL.md', "Until then, don't assign the work or start it yourself",
+             'After shortening the rules or switching the model'),
+            ('skills/fleet-taskbook/SKILL.zh.md', '人回之前不派活，也不自己动手做', '改短规矩或换了当项目经理的模型以后'),
+            ('handbook/en/05-values.md', 'For a retrospective, you can write three sentences:',
+             '- Starting views:'),
+            ('handbook/zh/05-values.md', '复盘可以留三句：', '- 起点：'),
+        ):
+            with self.subTest(path=path, opening=opening):
+                paragraphs = (ROOT / path).read_text(encoding='utf-8').split('\n\n')
+                self.assertTrue(any(previous in left and right.startswith(opening)
+                                    for left, right in zip(paragraphs, paragraphs[1:])))
+
     def test_cli_concurrency_uses_measured_timeouts_and_queues_assignments(self):
         self.assert_line_contains(
             'skills/fleet-dispatch/SKILL.md', 'Set the timeout for the task',

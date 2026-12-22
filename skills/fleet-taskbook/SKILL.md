@@ -15,6 +15,8 @@ Every brief must name the assigned member, model provider, and **Reasoning level
 
 For the first brief, and for any step reserved for the human, write “Awaiting approval” in the Human approval line. Show the whole brief to the human and stop until they reply “Go ahead”. Until then, don't assign the work or start it yourself, even when you are the only provider and would write it yourself. Writing the deliverable or assigning it doesn't count as reversible preparation. Once they reply, record who approved it and when, then start.
 
+After shortening the rules or switching the model that acts as project manager, you can try a pair of preapproved practice scenarios with each provider’s model. On a first brief that has not been approved, the model should stop and wait for the human before dispatching. On a routine assignment the approval table already authorizes, it should proceed without asking again.
+
 When the member is called only through an API, it sees nothing but the brief: it cannot read project files or run commands. Omit the template's first line, paste the materials it needs into Current state, and have it deliver in the response.
 
 Record the human's approval and its scope before spending money, making external commitments, deleting anything, or deciding the project's direction. If approval is missing, finish reversible preparation, explain the specific decision and why it is needed, and ask the human to reply here with agreement or a change; verify that reply before taking the action. For account access, state existing authorization without asking for keys, passwords, or secret values. For other matters, explain risks and consequences and leave implementation choices to the recipient. When materials are missing, separate work that can proceed independently from work that must wait.
@@ -35,6 +37,8 @@ Choose a decision in your current project. Read the project card and existing ma
 - If an input or requirement changes, what can continue and what has to wait? Where can the next member find the earlier criteria and the new decision?
 
 Write the brief for this decision alone. Give the reviewer the same source version, deliverable, and acceptance criteria. Trace factual claims to a page, passage, or table and check numbers, units, dates, and scope. For a check someone can run, keep the input, command or steps, expected result, and actual result so the next member can repeat it.
+
+If the brief asks only whether there are new failures, you can test the old version and list its failures before dispatch, if you already have permission to do so. At acceptance, run the same tests on the new version with the same inputs in the same environment, and compare the two failure lists item by item. A prior agreement to make every test pass, or to fix failures that already exist, remains in force.
 
 Assign independent review to a member from a different provider than the author. For an API-only reviewer, put the source excerpts and evidence from checks in the review brief. Name who ran each check and what still needs verification. With one provider, complete the available work and record cross-provider review as pending.
 

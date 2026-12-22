@@ -66,6 +66,8 @@ Checks that must happen even when an AI forgets, errs or is absent are candidate
 
 Programs execute explicit rules. Responsible members judge exceptions and consequences. Reviewers verify results. Read the output after a program runs. To verify that a check works, try a small sample known to trigger it and confirm that it reports the issue.
 
+Before reporting that a sentence is missing from a page, you can use the same method on the same page to look for a sentence you know is in the passage you are checking. If that search also finds nothing, first check what the program actually read on this run.
+
 Start with one recurring action that has a clear test. Give the program recognizable success, failure and indeterminate states. Make it clear which output to read and who handles the next step before making it part of routine work.
 
 For every new check, state the risk it addresses, who runs it and who receives the result.

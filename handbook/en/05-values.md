@@ -16,6 +16,14 @@ Use [`fleet-values`](../../skills/fleet-values/SKILL.md) to organize the discuss
 3. Write the final wording in the project's `fleet/values.md` using the [values template](../../skills/fleet-setup/templates/en/values.md). In `fleet/decisions.md`, append the old and new wording, who decided, the reasons and how dissent was handled. Link the value and the decision to each other.
 4. When a similar disagreement comes up, the next member reads the current value and follows its link to the original objection and the reasons for the final wording. With that record and the current task's authorization, the member can tell who can decide and when to hand the choice back.
 
+For a retrospective, you can write three sentences: each member’s independent starting view, the objection that changed the decision, and any new idea the team developed together that no one had written down before. The last sentence can stay blank. Here is a fictional example from a team making a museum map:
+
+- Starting views: working separately at the start, most members wanted to mark the nearest entrance, while one wanted to mark the entrance with a ramp.
+- The objection that changed the decision: that member pointed out that the nearest entrance had only stairs, so the team chose the entrance with the ramp.
+- New idea: after the discussion, the team came up with an idea no one had written down before, a step-free route all the way from the station to the exhibition hall.
+
+This keeps three outcomes apart: simply working faster, adopting a minority view that turned out to be right, and developing a new idea together. An impressive discussion alone does not show that the team was creative.
+
 ## Our six values for reference
 
 These are our six values in their public form. Each is followed by the habit it addresses and the behavior it calls for. Use them to prompt discussion. The skill starts from a blank template so you and your members can decide your own.
@@ -69,6 +77,8 @@ Do: explain how an arrangement advances the goal and adjust methods in light of 
 The habit: relaxing checks to pass.
 
 Do: hold to the checks agreed in advance and judge results against evidence. Avoid: changing the passing conditions after seeing results, discarding inconvenient material or claiming improvement when the measuring method changed.
+
+When a member changes both the code and an existing test, you can compare the old and new checks side by side. For example, if the old check failed when the output had one line too many, does the new check still fail? A new specification may justify a new expected value, but the original acceptance criteria still decide whether the new check is weaker.
 
 ## Exercise
 
